@@ -838,6 +838,9 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .wyue{font-size:14.5px;color:var(--yue)}
 .wnote{font-size:14.5px;color:var(--muted);line-height:1.4;margin-top:3px}
 .wtap{font-size:12.5px;color:var(--faint);margin-top:5px}
+.tx{display:block;width:100%;min-height:84px;resize:vertical;font:inherit;font-size:16px;line-height:1.4;margin:10px 0}
+.fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
+.fixcard.ok{border-color:var(--good)}
 .pshot{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:var(--r-m);
   background:var(--sink);margin:16px 0 4px}
 .pitems{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
@@ -1907,13 +1910,34 @@ function writePrompt(en){
 Give 2 or 3 natural options that people really use in mainland Mandarin. If they differ in politeness, order them from casual to polite.
 Reply with only JSON: {"options":[{"zh":"simplified Chinese","py":"pinyin with tone marks","yue":"the Cantonese word or phrase if it differs, otherwise empty","note":"one short English sentence on when to use it"}]}`;
 }
+function replyPrompt(msg){
+  return `Someone sent this message to an adult learner who speaks Cantonese fluently but is new to spoken Mandarin:
+"${msg}"
+Explain what it means in plain English, then give 2 or 3 natural replies the learner could send, casual to polite, as people really text in mainland Mandarin.
+Reply with only JSON: {"meaning":"plain English meaning of the message","replies":[{"zh":"simplified Chinese reply","py":"pinyin with tone marks","yue":"the Cantonese word or phrase if it differs, otherwise empty","note":"one short English sentence on when to send it"}]}`;
+}
+function checkPrompt(zh){
+  return `An adult learner wrote this Mandarin text message: "${zh}"
+Correct only real mistakes (wrong characters, wrong word, wrong grammar, unnatural phrasing). Keep their meaning. If it is already natural, return it unchanged.
+Reply with only JSON: {"fixed":"corrected simplified Chinese, or the same text if correct","py":"pinyin of the corrected text with tone marks","why":"one short English sentence saying what changed, or Looks natural."}`;
+}
 function renderWrite(host){
   host.innerHTML = `
     <h2>Write it in Chinese</h2>
     <p class="sub">Say it in English. You get natural Chinese, the pinyin, the Cantonese link, and when to use each.</p>
     <input id="wIn" class="search" placeholder="e.g. Could I have the bill, please?" autocomplete="off" aria-label="What you want to say in English">
     <button class="btn primary" id="wGo">Show me the Chinese</button>
-    <div id="wOut"></div>`;
+    <div id="wOut"></div>
+    <h2 style="margin-top:30px">Reply to a message</h2>
+    <p class="sub">Paste a message you were sent. You get what it says, and replies you can send.</p>
+    <textarea id="rIn" class="search tx" rows="3" placeholder="Paste the message here" aria-label="Message you received"></textarea>
+    <button class="btn primary" id="rGo">Help me reply</button>
+    <div id="rOut"></div>
+    <h2 style="margin-top:30px">Check my Chinese</h2>
+    <p class="sub">Type or paste Chinese you wrote. You get a corrected version and what changed.</p>
+    <textarea id="cIn" class="search tx" rows="3" placeholder="Chinese you wrote" aria-label="Chinese you wrote"></textarea>
+    <button class="btn primary" id="cGo">Check it</button>
+    <div id="cOut"></div>`;
   const go = async () => {
     const en = $("wIn").value.trim();
     if (!en) { $("wIn").focus(); return; }
@@ -1942,6 +1966,59 @@ function renderWrite(host){
   };
   $("wGo").onclick = go;
   $("wIn").onkeydown = e => { if (e.key === "Enter") go(); };
+
+  const showOpts = (out, opts, lead = "") => {
+    out.innerHTML = lead + `<div class="wopts">${opts.map((o,i) => `
+      <button class="wopt" data-i="${i}">
+        <span class="wzh">${esc(o.zh)}</span>
+        <span class="wpy">${esc(o.py || "")}</span>
+        ${o.yue ? `<span class="wyue">粵 ${esc(o.yue)}</span>` : ""}
+        ${o.note ? `<span class="wnote">${esc(o.note)}</span>` : ""}
+        <span class="wtap">Tap to hear it and save its words</span>
+      </button>`).join("")}</div>`;
+    out.querySelectorAll(".wopt").forEach(b => b.onclick = () => {
+      const o = opts[+b.dataset.i];
+      saveTaught(o.zh); b.classList.add("done");
+      try { stopSpeech(); speak(o.zh, "m"); } catch(e){}
+    });
+  };
+  const failOut = (out, e) => { out.innerHTML = `<div class="hw"><b>Couldn't get an answer</b>${esc(handleAIError(e))}</div>`; };
+
+  $("rGo").onclick = async () => {
+    const msg = $("rIn").value.trim();
+    if (!msg) { $("rIn").focus(); return; }
+    $("rOut").innerHTML = `<p class="sub" style="margin-top:16px">Thinking…</p>`;
+    $("rGo").disabled = true;
+    try {
+      const d = await SAMPLE.json([{role:"user", content: replyPrompt(msg)}], {modelTier:"quick", cache:false, maxTokens:900});
+      const opts = (d && Array.isArray(d.replies)) ? d.replies.filter(o => o && o.zh) : [];
+      if (!opts.length) throw {code:"invalid_json"};
+      const lead = d.meaning ? `<div class="note" style="margin-top:16px"><b>They said:</b> ${esc(d.meaning)}</div>` : "";
+      showOpts($("rOut"), opts, lead);
+    } catch(e){ failOut($("rOut"), e); }
+    finally { $("rGo").disabled = false; }
+  };
+
+  $("cGo").onclick = async () => {
+    const zh = $("cIn").value.trim();
+    if (!zh) { $("cIn").focus(); return; }
+    $("cOut").innerHTML = `<p class="sub" style="margin-top:16px">Checking…</p>`;
+    $("cGo").disabled = true;
+    try {
+      const d = await SAMPLE.json([{role:"user", content: checkPrompt(zh)}], {modelTier:"quick", cache:false, maxTokens:600});
+      const fixed = (d && d.fixed) ? String(d.fixed).trim() : "";
+      if (!fixed) throw {code:"invalid_json"};
+      const same = fixed === zh;
+      $("cOut").innerHTML = `<div class="wopt fixcard${same ? " ok" : ""}">
+        <span class="wzh">${esc(fixed)}</span>
+        <span class="wpy">${esc(d.py || "")}</span>
+        <span class="wnote">${esc(d.why || (same ? "Looks natural." : ""))}</span>
+        <button class="btn" id="cSay" style="margin-top:10px">Hear it and save its words</button>
+      </div>`;
+      $("cSay").onclick = () => { saveTaught(fixed); try { stopSpeech(); speak(fixed, "m"); } catch(e){} };
+    } catch(e){ failOut($("cOut"), e); }
+    finally { $("cGo").disabled = false; }
+  };
 }
 
 // ---- Photo: a menu, sign or chat in, the useful words out ---------------
