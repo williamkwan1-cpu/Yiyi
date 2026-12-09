@@ -825,6 +825,37 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
   overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .gw.saved{border-color:var(--good)}
 .gw.saved .gen::after{content:" ✓";color:var(--good)}
+
+/* Write and Photo */
+.wopts{display:grid;gap:9px;margin-top:16px}
+.wopt{
+  width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--r-l);padding:15px 16px;display:grid;gap:3px;color:var(--ink);
+}
+.wopt.done{border-color:var(--good)}
+.wzh{font-family:var(--han);font-size:26px;font-weight:600;line-height:1.2}
+.wpy{font-size:15.5px;font-weight:500}
+.wyue{font-size:14.5px;color:var(--yue)}
+.wnote{font-size:14.5px;color:var(--muted);line-height:1.4;margin-top:3px}
+.wtap{font-size:12.5px;color:var(--faint);margin-top:5px}
+.pshot{display:block;width:100%;max-height:300px;object-fit:contain;border-radius:var(--r-m);
+  background:var(--sink);margin:16px 0 4px}
+.pitems{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.pitem2{
+  text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);
+  padding:11px 12px;display:grid;gap:2px;color:var(--ink);
+}
+.pitem2.done{border-color:var(--good)}
+.pitem2 .han{font-family:var(--han);font-size:19px;font-weight:600;line-height:1.2}
+.pitem2 .py{font-size:13.5px;color:var(--muted)}
+.pitem2 .gen{font-size:13.5px;line-height:1.3}
+.pitem2 .yue2{font-size:12.5px;color:var(--yue)}
+
+/* five Talk tabs on narrow phones */
+@media (max-width:389px){
+  .segbar{gap:0}
+  .segbar button{font-size:13px;padding:9px 2px;letter-spacing:-.01em}
+}
 </style>
 </head>
 <body>
@@ -858,9 +889,11 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
   <header class="hero"><h1>What shall we talk about?</h1>
   <p class="sub">She adapts to your level and works in the words you're learning.</p></header>
   <div class="segbar" role="tablist">
-    <button role="tab" data-mode="tutor" aria-selected="true">Daily session</button>
+    <button role="tab" data-mode="tutor" aria-selected="true">Daily</button>
     <button role="tab" data-mode="roleplay" aria-selected="false">Role-play</button>
-    <button role="tab" data-mode="lesson" aria-selected="false">Word lesson</button>
+    <button role="tab" data-mode="lesson" aria-selected="false">Lesson</button>
+    <button role="tab" data-mode="write" aria-selected="false">Write</button>
+    <button role="tab" data-mode="photo" aria-selected="false">Photo</button>
   </div>
   <div id="sceneList"></div>
 </section>
@@ -1341,8 +1374,13 @@ function splitTurns(input){
 }
 async function geminiOnce(model, input, opts){
   const {system, messages} = splitTurns(input);
+  const contents = messages.map(m => ({role: m.role === "assistant" ? "model" : "user", parts:[{text:m.content}]}));
+  if (opts.image){
+    const last = [...contents].reverse().find(c => c.role === "user");
+    if (last) last.parts.push({inlineData:{mimeType: opts.image.mimeType, data: opts.image.data}});
+  }
   const body = {
-    contents: messages.map(m => ({role: m.role === "assistant" ? "model" : "user", parts:[{text:m.content}]})),
+    contents,
     generationConfig: {maxOutputTokens: opts.maxTokens || 700, temperature: 0.8}
   };
   if (system) body.system_instruction = {parts:[{text:system}]};
@@ -1391,6 +1429,16 @@ async function askGemini(input, opts){
 }
 async function askAnthropic(input, opts){
   const {system, messages} = splitTurns(input);
+  if (opts.image){
+    for (let i = messages.length - 1; i >= 0; i--){
+      if (messages[i].role !== "user") continue;
+      messages[i] = {role:"user", content:[
+        {type:"image", source:{type:"base64", media_type: opts.image.mimeType, data: opts.image.data}},
+        {type:"text", text: messages[i].content}
+      ]};
+      break;
+    }
+  }
   const body = {model: API.model || "claude-haiku-4-5-20251001", max_tokens: opts.maxTokens || 500, messages};
   if (system) body.system = system;
   let r;
@@ -1853,6 +1901,114 @@ const SCENES = [
   {id:"free",  g:"随", cat:"daily",  lvl:"Any",    name:"Just chat",           hint:"Anything you like",                   open:"我们随便聊聊吧。你今天想说什么？"}
 ];
 let talkMode = "tutor";
+// ---- Write: English in, natural Chinese out ----------------------------
+function writePrompt(en){
+  return `An adult learner who speaks Cantonese fluently but is new to spoken Mandarin wants to say this in Mandarin: "${en}"
+Give 2 or 3 natural options that people really use in mainland Mandarin. If they differ in politeness, order them from casual to polite.
+Reply with only JSON: {"options":[{"zh":"simplified Chinese","py":"pinyin with tone marks","yue":"the Cantonese word or phrase if it differs, otherwise empty","note":"one short English sentence on when to use it"}]}`;
+}
+function renderWrite(host){
+  host.innerHTML = `
+    <h2>Write it in Chinese</h2>
+    <p class="sub">Say it in English. You get natural Chinese, the pinyin, the Cantonese link, and when to use each.</p>
+    <input id="wIn" class="search" placeholder="e.g. Could I have the bill, please?" autocomplete="off" aria-label="What you want to say in English">
+    <button class="btn primary" id="wGo">Show me the Chinese</button>
+    <div id="wOut"></div>`;
+  const go = async () => {
+    const en = $("wIn").value.trim();
+    if (!en) { $("wIn").focus(); return; }
+    $("wOut").innerHTML = `<p class="sub" style="margin-top:16px">Thinking…</p>`;
+    $("wGo").disabled = true;
+    try {
+      const d = await SAMPLE.json([{role:"user", content: writePrompt(en)}], {modelTier:"quick", cache:false, maxTokens:900});
+      const opts = (d && Array.isArray(d.options)) ? d.options.filter(o => o && o.zh) : [];
+      if (!opts.length) throw {code:"invalid_json"};
+      $("wOut").innerHTML = `<div class="wopts">${opts.map((o,i) => `
+        <button class="wopt" data-i="${i}">
+          <span class="wzh">${esc(o.zh)}</span>
+          <span class="wpy">${esc(o.py || "")}</span>
+          ${o.yue ? `<span class="wyue">粵 ${esc(o.yue)}</span>` : ""}
+          ${o.note ? `<span class="wnote">${esc(o.note)}</span>` : ""}
+          <span class="wtap">Tap to hear it and save its words</span>
+        </button>`).join("")}</div>`;
+      $("wOut").querySelectorAll(".wopt").forEach(b => b.onclick = () => {
+        const o = opts[+b.dataset.i];
+        saveTaught(o.zh); b.classList.add("done");
+        try { stopSpeech(); speak(o.zh, "m"); } catch(e){}
+      });
+    } catch(e){
+      $("wOut").innerHTML = `<div class="hw"><b>Couldn't get an answer</b>${esc(handleAIError(e))}</div>`;
+    } finally { $("wGo").disabled = false; }
+  };
+  $("wGo").onclick = go;
+  $("wIn").onkeydown = e => { if (e.key === "Enter") go(); };
+}
+
+// ---- Photo: a menu, sign or chat in, the useful words out ---------------
+function photoPrompt(){
+  return `This photo shows Chinese text, such as a menu, a sign or a chat. Pick the 6 to 12 most useful words or short phrases for an adult learner who speaks Cantonese but cannot read Chinese.
+Reply with only JSON: {"items":[{"zh":"simplified Chinese word or phrase","py":"pinyin with tone marks","en":"short English meaning","yue":"the Cantonese word if it differs, otherwise empty"}]}
+If there is no Chinese text in the photo, reply {"items":[]}.`;
+}
+// Shrink to a 1024px JPEG: keeps the request small enough for a phone on 4G.
+function photoToJpeg(file, max = 1024){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const dataUrl = c.toDataURL("image/jpeg", 0.85);
+      resolve({dataUrl, b64: dataUrl.split(",")[1]});
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject({code:"bad_image"}); };
+    img.src = url;
+  });
+}
+function renderPhoto(host){
+  host.innerHTML = `
+    <h2>Read a photo</h2>
+    <p class="sub">Photograph a menu, a sign or a chat. You get the useful words, and you tap any you don't know.</p>
+    <input type="file" id="pIn" accept="image/*" capture="environment" hidden>
+    <button class="btn primary" id="pGo">Take or choose a photo</button>
+    <div id="pOut"></div>`;
+  $("pGo").onclick = () => $("pIn").click();
+  $("pIn").onchange = async () => {
+    const file = $("pIn").files && $("pIn").files[0];
+    if (!file) return;
+    $("pOut").innerHTML = `<p class="sub" style="margin-top:16px">Reading the photo…</p>`;
+    try {
+      const img = await photoToJpeg(file);
+      const d = await SAMPLE.json([{role:"user", content: photoPrompt()}],
+        {modelTier:"quick", cache:false, maxTokens:1400, image:{mimeType:"image/jpeg", data:img.b64}});
+      const items = (d && Array.isArray(d.items)) ? d.items.filter(i => i && i.zh) : [];
+      $("pOut").innerHTML = `
+        <img class="pshot" src="${img.dataUrl}" alt="Your photo">
+        ${items.length
+          ? `<h2>Words in this photo</h2><div class="pitems">${items.map((it,i) => `
+              <button class="pitem2" data-i="${i}">
+                <span class="han">${esc(it.zh)}</span>
+                <span class="py">${esc(it.py || "")}</span>
+                <span class="gen">${esc(it.en || "")}</span>
+                ${it.yue ? `<span class="yue2">粵 ${esc(it.yue)}</span>` : ""}
+              </button>`).join("")}</div>
+             <p class="sub">Tap a word to hear it and save it.</p>`
+          : `<div class="note">No Chinese text found in that photo. Try a closer shot of the words.</div>`}`;
+      $("pOut").querySelectorAll(".pitem2").forEach(b => b.onclick = () => {
+        const it = items[+b.dataset.i];
+        saveTaught(it.zh); b.classList.add("done");
+        try { stopSpeech(); speak(it.zh, "m"); } catch(e){}
+      });
+    } catch(e){
+      $("pOut").innerHTML = `<div class="hw"><b>Couldn't read that photo</b>${esc(e && e.code === "bad_image" ? "That file isn't a picture I can read." : handleAIError(e))}</div>`;
+    }
+  };
+}
+
 function renderScenes(){
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === talkMode)));
   const host = $("sceneList");
@@ -1860,6 +2016,8 @@ function renderScenes(){
     host.innerHTML = `<div class="note"><b>Add a key first.</b><br>Open settings — the ⚙ on Today. Google Gemini's free tier costs nothing and needs no card; a Claude key also works. Then come back and pick something to talk about. Cards, drills and the word list work without it.</div>`;
     return;
   }
+  if (talkMode === "write"){ renderWrite(host); return; }
+  if (talkMode === "photo"){ renderPhoto(host); return; }
   if (talkMode === "tutor"){
     host.innerHTML = tutorCardHTML(true);
     wireTutorCard(host);
