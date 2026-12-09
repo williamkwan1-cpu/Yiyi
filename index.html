@@ -811,6 +811,20 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
   color:var(--callmute);font:inherit;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;
 }
 .transcript .msg.her .line{display:block}
+
+/* word-by-word gloss under her lines */
+.gloss{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.gw{
+  display:grid;justify-items:center;gap:1px;min-width:64px;max-width:118px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);
+  border-radius:12px;padding:7px 9px 8px;color:var(--callink);text-align:center;
+}
+.gw .han{font-family:var(--han);font-size:17px;font-weight:600;line-height:1.2}
+.gw .gpy{font-size:12.5px;color:var(--callmute);font-weight:500}
+.gw .gen{font-size:12px;line-height:1.25;color:var(--callmute);
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gw.saved{border-color:var(--good)}
+.gw.saved .gen::after{content:" ✓";color:var(--good)}
 </style>
 </head>
 <body>
@@ -2127,12 +2141,52 @@ function addLine(l, who){
   d.innerHTML = who === "me" ? esc(l.zh) : lineHTML(l);
   $("transcript").appendChild(d); d.scrollIntoView({block:"end", behavior:"smooth"}); wireLines(d); return d;
 }
+// ---- word-by-word English under her lines -------------------------------
+// Greedy longest-match against the 3,000-word list. Where a word appears more
+// than once, the most frequent (lowest rank) entry wins.
+const GLOSS = (() => { const m = new Map(); for (const w of W) if (!m.has(w.s)) m.set(w.s, w); return m; })();
+const PUNCT = /[\s，。！？、；：“”‘’"'（）()!?.,;:\-—…·]/;
+function segmentZh(zh){
+  const chars = [...zh], out = []; let i = 0;
+  while (i < chars.length){
+    let hit = null, len = 1;
+    for (let n = Math.min(4, chars.length - i); n >= 1; n--){
+      const w = GLOSS.get(chars.slice(i, i + n).join(""));
+      if (w){ hit = w; len = n; break; }
+    }
+    if (PUNCT.test(chars[i])) { i++; continue; }
+    out.push({t: chars.slice(i, i + len).join(""), w: hit});
+    i += len;
+  }
+  return out;
+}
+function glossHTML(zh){
+  const segs = segmentZh(zh).filter(x => x.w);
+  if (!segs.length) return "";
+  return `<div class="gloss" aria-label="Word by word">${segs.map(x => {
+    const saved = S.srs[x.w.rank] || S.vocab[x.w.rank];
+    return `<button class="gw${saved ? " saved" : ""}" data-gw="${x.w.rank}" data-gz="${esc(x.w.s)}">
+      <span class="han">${esc(x.t)}</span>
+      <span class="gpy">${esc(x.w.py)}</span>
+      <span class="gen">${esc(firstSense(x.w))}</span>
+    </button>`;
+  }).join("")}</div>`;
+}
 function lineHTML(l){
   return `<div class="line"><button data-z="${esc(l.zh)}"><span class="han">${esc(l.zh)}</span>${l.py?`<span class="py">${esc(l.py)}</span>`:""}</button>`
-    + (l.en ? `<button class="en-toggle" data-en="${esc(l.en)}">Show English</button>` : "") + `</div>`;
+    + (l.en ? `<button class="en-toggle" data-en="${esc(l.en)}">Show English</button>` : "")
+    + glossHTML(l.zh) + `</div>`;
 }
 function wireLines(root){
   root.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { stopSpeech(); speak(b.dataset.z, "m"); });
+  // Tap a word: hear it, and keep it. It joins Cards so it comes back for review.
+  root.querySelectorAll(".gw").forEach(b => b.onclick = () => {
+    const r = +b.dataset.gw;
+    // Save first: a failed speech call must never stop a word being kept.
+    if (S.srs[r] || S.vocab[r]) { toast("Already in your cards"); }
+    else { S.vocab[r] = today(); save(); b.classList.add("saved"); toast("Saved to Cards"); }
+    try { stopSpeech(); speak(b.dataset.gz, "m"); } catch(e){}
+  });
   root.querySelectorAll(".en-toggle").forEach(b => b.onclick = () => { const s = document.createElement("span"); s.className="en"; s.textContent = b.dataset.en; b.replaceWith(s); });
 }
 async function annotate(zh, bubble){
