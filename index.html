@@ -1943,10 +1943,10 @@ function replyRules(tutor){
 - Work in the words he is studying when they fit naturally: ${tg}. One or two per reply at most; never force them.
 - "fix": if his message has a Mandarin mistake, or uses Cantonese words or grammar (係 唔 佢 嘅 咗 睇 食 冇 喺 畀 啲 乜嘢 邊度 鍾意 點解 好睇, or Cantonese word order like "你行先"), give his version, the natural Mandarin with pinyin, and why in one short English sentence. Otherwise "". ${fixLine} Never make him feel bad about a mistake.
 - "pattern": when "fix" is filled, a short English label (max 8 words) for the kind of mistake, so repeats can be spotted.${labels ? ` Reuse one of these labels exactly if it fits: ${labels}.` : ""} Otherwise "".
-- "yue": when a Cantonese-to-Mandarin link helps him remember, one short line like "睇 tai2 → 看 kàn". Otherwise "".
-- "hint": if his message is "(help)", or he says help, 帮帮我, 我不会 or 怎么说, he is stuck: give the Mandarin he could say, with pinyin and English, and in "zh" ask again more simply. Otherwise "".
+- "yue": when a Cantonese-to-Mandarin link helps him remember, one short line like "睇 tai2 → 看 kàn". When he asks how to say something and the Cantonese word differs, give that link here too. Otherwise "".
+- "hint": if his message is "(help)", or he says help, 帮帮我, 我不会 or 怎么说, he is stuck: give the Mandarin he could say, with pinyin and English, and in "zh" ask again more simply. If he asks in English how to say something (for example "how do I say teapot" or "what's the word for bus"), put the Mandarin word, its pinyin and its English meaning in "hint", for example "茶壶 chá hú: teapot", and in "zh" use that word in one short sentence and ask him to try it. Otherwise "".
 - "note": ${tutor ? `when you teach a word or pattern, explain it in plain English in at most 3 sentences; or a one-line cultural or politeness tip (for example 您 vs 你) when it genuinely helps. Otherwise "".` : `a one-line English cultural or politeness tip (for example 您 vs 你) only when it genuinely helps. Otherwise "".`}
-- If he writes English or pinyin, still answer in Mandarin and put the Mandarin he was reaching for in "fix".
+- If he writes English or pinyin, still answer in Mandarin and put the Mandarin he was reaching for in "fix", unless he is asking how to say something, which goes in "hint" instead.
 Reply with only JSON: {"zh":"中文","py":"pinyin with tone marks","en":"English translation","fix":"","pattern":"","yue":"","hint":"","note":""${tutor ? `,"stage":"warm","new":[],"homework":"","next":""` : ""}}`;
 }
 function callRules(){
@@ -2160,6 +2160,16 @@ function segmentZh(zh){
   }
   return out;
 }
+// Words she teaches in answer to "how do I say…?" go straight into Cards.
+function saveTaught(text){
+  let n = 0;
+  for (const x of segmentZh(text)){
+    if (!x.w) continue;
+    const r = x.w.rank;
+    if (!S.srs[r] && !S.vocab[r]){ S.vocab[r] = today(); n++; }
+  }
+  if (n){ save(); toast(`Saved ${n} word${n > 1 ? "s" : ""} to Cards`); }
+}
 function glossHTML(zh){
   const segs = segmentZh(zh).filter(x => x.w);
   if (!segs.length) return "";
@@ -2223,10 +2233,11 @@ async function sendTurn(text, silent){
     const d = await SAMPLE.json([{role:"user", content:callRules()}, ...recent], {modelTier:"quick", cache:false, signal:ctl.signal, maxTokens:1400});
     if (!d || !d.zh) throw {code:"invalid_json"};
     const fresh = afterTurn(d, silent ? "" : text);
+    if (d.hint) saveTaught(d.hint);
     bubble.innerHTML = lineHTML(d)
       + (d.note?`<div class="teach">💡 ${esc(d.note)}</div>`:"")
       + (fresh.length?`<div class="newwords">${fresh.map(w => `<button class="nw" data-z="${esc(w.zh)}"><span class="han">${esc(w.zh)}</span><span class="py">${esc(w.py)}</span> · ${esc(w.en)}</button>`).join("")}</div>`:"")
-      + (d.hint?`<div class="hint">🆘 ${esc(d.hint)}</div>`:"")
+      + (d.hint?`<div class="hint">🆘 ${esc(d.hint)}${glossHTML(d.hint)}</div>`:"")
       + (d.fix && S.settings.fixMode !== "end"?`<div class="fix">✎ ${esc(d.fix)}</div>`:"")
       + (d.yue?`<div class="yue">粵 ${esc(d.yue)}</div>`:"");
     wireLines(bubble);
