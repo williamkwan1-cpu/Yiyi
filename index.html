@@ -844,6 +844,15 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .xch{cursor:pointer}
 .saySlot{margin-top:12px}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.trow{display:grid;grid-template-columns:84px 1fr 44px;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--hair)}
+.trow:first-child{border-top:0;padding-top:2px}
+.tlab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.tbig{display:block;font-family:var(--han);font-size:24px;font-weight:600;line-height:1.2}
+.tbig.en{font-family:var(--serif);font-size:21px;font-weight:600}
+.tsub{display:block;font-size:14.5px;color:var(--muted);margin-top:2px}
+.tplay{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--seal);font-size:15px;cursor:pointer}
+#anyLang{margin-top:12px}
+#anyIn{margin-top:4px}
 .btnrow .btn{flex:1;min-width:140px}
 .sayOut{margin-top:10px}
 .phr{display:flex;align-items:center;gap:8px}
@@ -1281,6 +1290,12 @@ function speak(text, lang, onend){
   u.rate = short ? Math.min(base, 0.75) : base;
   if (onend) { u.onend = onend; u.onerror = onend; }
   speechSynthesis.speak(u);
+}
+function speakEn(text){
+  if (!TTS.ok || !text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-GB"; u.rate = 0.9;
+  try { speechSynthesis.speak(u); } catch(e){}
 }
 function stopSpeech(){ if (TTS.ok) speechSynthesis.cancel(); }
 function sayBoth(w){
@@ -2163,11 +2178,16 @@ function renderWrite(host){
     <textarea id="cIn" class="search tx" rows="3" placeholder="Chinese you wrote" aria-label="Chinese you wrote"></textarea>
     <button class="btn primary" id="cGo">Check it</button>
     <div id="cOut"></div>
-    <h2 style="margin-top:30px">Cantonese to Mandarin</h2>
-    <p class="sub">Say a Cantonese word, or type it or its Jyutping. You get how to say it in Mandarin.</p>
-    <input id="cantoIn" class="search" placeholder="e.g. 食咗饭未 or sik6 zo2 faan6 mei6" autocomplete="off" aria-label="Cantonese word or phrase">
-    <div class="btnrow"><button class="btn" id="cantoMic">🎙 Say it</button><button class="btn primary" id="cantoGo">How do I say it?</button></div>
-    <div id="cantoOut"></div>
+    <h2 style="margin-top:30px">Say it in any language</h2>
+    <p class="sub">Say, type or pick a language. You get the word in English, Mandarin and Cantonese, and you can hear each one.</p>
+    <div class="segbar" id="anyLang" role="tablist">
+      <button role="tab" data-lang="yue" aria-selected="true">Cantonese</button>
+      <button role="tab" data-lang="man" aria-selected="false">Mandarin</button>
+      <button role="tab" data-lang="en" aria-selected="false">English</button>
+    </div>
+    <input id="anyIn" class="search" placeholder="Type a Cantonese word or Jyutping" autocomplete="off" aria-label="Word or phrase">
+    <div class="btnrow"><button class="btn" id="anyMic">🎙 Say it</button><button class="btn primary" id="anyGo">Show all three</button></div>
+    <div id="anyOut"></div>
     <h2 style="margin-top:30px">Practise writing characters</h2>
     <p class="sub">Trace the characters from words you've saved, one stroke at a time. Or print a sheet to practise on paper.</p>
     <div id="xChars"></div>
@@ -2257,42 +2277,64 @@ function renderWrite(host){
     finally { $("cGo").disabled = false; }
   };
 
-  // ---- Cantonese in, Mandarin out ----
-  const cantoPrompt = t => `A Cantonese speaker gave this Cantonese word or phrase (it may be typed, in Jyutping, or from speech): "${t}"
-Work out what it means, then say how a Mandarin speaker would say the same thing. Use the natural Mandarin word, not a literal translation, and say if the usage differs.
-Reply with only JSON: {"heard":"the Cantonese in Chinese characters if you know it, otherwise the input","meaning":"short English meaning","zh":"simplified Mandarin","py":"pinyin with tone marks","note":"one short English sentence on any difference in use, or empty"}`;
-  const cantoOut = $("cantoOut");
-  const cantoLookup = async () => {
-    const t = $("cantoIn").value.trim();
-    if (!t){ $("cantoIn").focus(); return; }
-    cantoOut.innerHTML = `<p class="sub" style="margin-top:16px">Thinking…</p>`;
-    $("cantoGo").disabled = true;
-    try {
-      const d = await SAMPLE.json([{role:"user", content: cantoPrompt(t)}], {modelTier:"quick", cache:false, maxTokens:600});
-      if (!d || !d.zh) throw {code:"invalid_json"};
-      cantoOut.innerHTML = `<div class="wopt fixcard">
-        <span class="wnote">${esc(d.heard || t)}${d.meaning ? " · " + esc(d.meaning) : ""}</span>
-        <span class="wzh">${esc(d.zh)}</span>
-        <span class="wpy">${esc(d.py || "")}</span>
-        ${d.note ? `<span class="wnote">${esc(d.note)}</span>` : ""}
-        <button class="btn" id="cantoSay" style="margin-top:10px">Hear it and save it</button>
-      </div>`;
-      offerSay(cantoOut, d.zh);
-      $("cantoSay").onclick = () => { savePhrase(d.zh, d.py, d.meaning || ""); try { stopSpeech(); speak(d.zh, "m"); } catch(e){} };
-    } catch(e){ failOut(cantoOut, e); }
-    finally { $("cantoGo").disabled = false; }
+  // ---- Any language in, all three out ----
+  const LANGS = {
+    yue: {rec:"zh-HK", ph:"Type a Cantonese word or Jyutping", name:"Cantonese"},
+    man: {rec:"zh-CN", ph:"Type a Mandarin word or pinyin", name:"Mandarin"},
+    en:  {rec:"en-GB", ph:"Type an English word or phrase", name:"English"}
   };
-  $("cantoGo").onclick = cantoLookup;
-  $("cantoIn").onkeydown = e => { if (e.key === "Enter") cantoLookup(); };
-  $("cantoMic").onclick = () => {
+  let anyLang = "yue";
+  const setLang = l => {
+    anyLang = l;
+    document.querySelectorAll("#anyLang button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.lang === l)));
+    $("anyIn").placeholder = LANGS[l].ph;
+  };
+  document.querySelectorAll("#anyLang button").forEach(b => b.onclick = () => setLang(b.dataset.lang));
+  const anyOut = $("anyOut");
+  const anyPrompt = (lang, t) => `The learner gave this word or phrase in ${LANGS[lang].name}: "${t}"
+Give the same meaning in all three languages, using the everyday word a local would use in each. If it is Cantonese or Jyutping, first work out what it means.
+Reply with only JSON: {"english":"English word or phrase","mandarin":{"zh":"simplified Chinese","py":"pinyin with tone marks"},"cantonese":{"zh":"Cantonese in traditional Chinese characters","jyutping":"Jyutping with tone numbers"},"note":"one short English sentence on how the three differ in use, or empty"}`;
+  const anyLookup = async () => {
+    const t = $("anyIn").value.trim();
+    if (!t){ $("anyIn").focus(); return; }
+    anyOut.innerHTML = `<p class="sub" style="margin-top:16px">Thinking…</p>`;
+    $("anyGo").disabled = true;
+    try {
+      const d = await SAMPLE.json([{role:"user", content: anyPrompt(anyLang, t)}], {modelTier:"quick", cache:false, maxTokens:700});
+      if (!d || !d.mandarin || !d.mandarin.zh) throw {code:"invalid_json"};
+      const m = d.mandarin, c = d.cantonese || {}, en = d.english || t;
+      const row = (label, big, sub, lang, text, bigCls = "") => `<div class="trow">
+          <span class="tlab">${label}</span>
+          <span class="tmain"><span class="tbig ${bigCls}">${esc(big)}</span>${sub ? `<span class="tsub">${esc(sub)}</span>` : ""}</span>
+          <button class="tplay" data-say-lang="${lang}" data-text="${esc(text)}" aria-label="Hear it in ${label}">▶</button></div>`;
+      anyOut.innerHTML = `<div class="wopt fixcard">
+          ${row("English", en, "", "en", en, "en")}
+          ${row("Mandarin", m.zh, m.py || "", "m", m.zh)}
+          ${c.zh ? row("Cantonese", c.zh, c.jyutping || "", "c", c.zh) : ""}
+          ${d.note ? `<span class="wnote">${esc(d.note)}</span>` : ""}
+          <button class="btn" data-save style="margin-top:10px">Save the Mandarin to Words</button>
+        </div>`;
+      anyOut.querySelectorAll("[data-say-lang]").forEach(b => b.onclick = () => {
+        const txt = b.dataset.text, L = b.dataset.sayLang;
+        stopSpeech();
+        if (L === "en") speakEn(txt); else speak(txt, L);
+      });
+      anyOut.querySelector("[data-save]").onclick = () => savePhrase(m.zh, m.py || "", en);
+      offerSay(anyOut, m.zh);
+    } catch(e){ failOut(anyOut, e); }
+    finally { $("anyGo").disabled = false; }
+  };
+  $("anyGo").onclick = anyLookup;
+  $("anyIn").onkeydown = e => { if (e.key === "Enter") anyLookup(); };
+  $("anyMic").onclick = () => {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!R){ cantoOut.innerHTML = `<p class="sub">Voice input isn't supported in this browser. Type the word instead.</p>`; return; }
+    if (!R){ anyOut.innerHTML = `<p class="sub">Voice input isn't supported in this browser. Type the word instead.</p>`; return; }
     const r = new R();
-    r.lang = "zh-HK"; r.interimResults = false; r.maxAlternatives = 3;
-    cantoOut.innerHTML = `<p class="sub">Listening… say the Cantonese word.</p>`;
-    r.onresult = e => { $("cantoIn").value = e.results[0][0].transcript.trim(); cantoLookup(); };
-    r.onerror = e => { cantoOut.innerHTML = `<p class="sub">Couldn't hear that (${esc(e.error || "error")}). Check the microphone is allowed for this app, or type the word.</p>`; };
-    try { r.start(); } catch(e){ cantoOut.innerHTML = `<p class="sub">Couldn't start listening. Try again.</p>`; }
+    r.lang = LANGS[anyLang].rec; r.interimResults = false; r.maxAlternatives = 3;
+    anyOut.innerHTML = `<p class="sub">Listening… say it now.</p>`;
+    r.onresult = e => { $("anyIn").value = e.results[0][0].transcript.trim(); anyLookup(); };
+    r.onerror = e => { anyOut.innerHTML = `<p class="sub">Couldn't hear that (${esc(e.error || "error")}). Check the microphone is allowed for this app, or type the word.</p>`; };
+    try { r.start(); } catch(e){ anyOut.innerHTML = `<p class="sub">Couldn't start listening. Try again.</p>`; }
   };
 
   // ---- Practice: stroke order from saved words, or a printable sheet ----
