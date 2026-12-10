@@ -843,6 +843,8 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
 .saySlot{margin-top:12px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btnrow .btn{flex:1;min-width:140px}
 .sayOut{margin-top:10px}
 .phr{display:flex;align-items:center;gap:8px}
 .phr > button[data-p]{flex:1;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 0;cursor:pointer}
@@ -2141,6 +2143,11 @@ function renderWrite(host){
     <textarea id="cIn" class="search tx" rows="3" placeholder="Chinese you wrote" aria-label="Chinese you wrote"></textarea>
     <button class="btn primary" id="cGo">Check it</button>
     <div id="cOut"></div>
+    <h2 style="margin-top:30px">Cantonese to Mandarin</h2>
+    <p class="sub">Say a Cantonese word, or type it or its Jyutping. You get how to say it in Mandarin.</p>
+    <input id="cantoIn" class="search" placeholder="e.g. 食咗饭未 or sik6 zo2 faan6 mei6" autocomplete="off" aria-label="Cantonese word or phrase">
+    <div class="btnrow"><button class="btn" id="cantoMic">🎙 Say it</button><button class="btn primary" id="cantoGo">How do I say it?</button></div>
+    <div id="cantoOut"></div>
     <h2 style="margin-top:30px">Practise writing characters</h2>
     <p class="sub">Trace the characters from words you've saved, one stroke at a time. Or print a sheet to practise on paper.</p>
     <div id="xChars"></div>
@@ -2228,6 +2235,44 @@ function renderWrite(host){
       $("cSay").onclick = () => { savePhrase(fixed, d.py, ""); try { stopSpeech(); speak(fixed, "m"); } catch(e){} };
     } catch(e){ failOut($("cOut"), e); }
     finally { $("cGo").disabled = false; }
+  };
+
+  // ---- Cantonese in, Mandarin out ----
+  const cantoPrompt = t => `A Cantonese speaker gave this Cantonese word or phrase (it may be typed, in Jyutping, or from speech): "${t}"
+Work out what it means, then say how a Mandarin speaker would say the same thing. Use the natural Mandarin word, not a literal translation, and say if the usage differs.
+Reply with only JSON: {"heard":"the Cantonese in Chinese characters if you know it, otherwise the input","meaning":"short English meaning","zh":"simplified Mandarin","py":"pinyin with tone marks","note":"one short English sentence on any difference in use, or empty"}`;
+  const cantoOut = $("cantoOut");
+  const cantoLookup = async () => {
+    const t = $("cantoIn").value.trim();
+    if (!t){ $("cantoIn").focus(); return; }
+    cantoOut.innerHTML = `<p class="sub" style="margin-top:16px">Thinking…</p>`;
+    $("cantoGo").disabled = true;
+    try {
+      const d = await SAMPLE.json([{role:"user", content: cantoPrompt(t)}], {modelTier:"quick", cache:false, maxTokens:600});
+      if (!d || !d.zh) throw {code:"invalid_json"};
+      cantoOut.innerHTML = `<div class="wopt fixcard">
+        <span class="wnote">${esc(d.heard || t)}${d.meaning ? " · " + esc(d.meaning) : ""}</span>
+        <span class="wzh">${esc(d.zh)}</span>
+        <span class="wpy">${esc(d.py || "")}</span>
+        ${d.note ? `<span class="wnote">${esc(d.note)}</span>` : ""}
+        <button class="btn" id="cantoSay" style="margin-top:10px">Hear it and save it</button>
+      </div>`;
+      offerSay(cantoOut, d.zh);
+      $("cantoSay").onclick = () => { savePhrase(d.zh, d.py, d.meaning || ""); try { stopSpeech(); speak(d.zh, "m"); } catch(e){} };
+    } catch(e){ failOut(cantoOut, e); }
+    finally { $("cantoGo").disabled = false; }
+  };
+  $("cantoGo").onclick = cantoLookup;
+  $("cantoIn").onkeydown = e => { if (e.key === "Enter") cantoLookup(); };
+  $("cantoMic").onclick = () => {
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!R){ cantoOut.innerHTML = `<p class="sub">Voice input isn't supported in this browser. Type the word instead.</p>`; return; }
+    const r = new R();
+    r.lang = "zh-HK"; r.interimResults = false; r.maxAlternatives = 3;
+    cantoOut.innerHTML = `<p class="sub">Listening… say the Cantonese word.</p>`;
+    r.onresult = e => { $("cantoIn").value = e.results[0][0].transcript.trim(); cantoLookup(); };
+    r.onerror = e => { cantoOut.innerHTML = `<p class="sub">Couldn't hear that (${esc(e.error || "error")}). Check the microphone is allowed for this app, or type the word.</p>`; };
+    try { r.start(); } catch(e){ cantoOut.innerHTML = `<p class="sub">Couldn't start listening. Try again.</p>`; }
   };
 
   // ---- Practice: stroke order from saved words, or a printable sheet ----
