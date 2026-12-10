@@ -842,6 +842,8 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
+.saySlot{margin-top:12px}
+.sayOut{margin-top:10px}
 .phr{display:flex;align-items:center;gap:8px}
 .phr > button[data-p]{flex:1;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 0;cursor:pointer}
 .pdel{background:none;border:0;color:var(--muted);font-size:22px;padding:6px 10px;cursor:pointer}
@@ -2062,6 +2064,7 @@ function renderWrite(host){
         const o = opts[+b.dataset.i];
         savePhrase(o.zh, o.py, en); b.classList.add("done");
         try { stopSpeech(); speak(o.zh, "m"); } catch(e){}
+        offerSay($("wOut"), o.zh);
       });
     } catch(e){
       $("wOut").innerHTML = `<div class="hw"><b>Couldn't get an answer</b>${esc(handleAIError(e))}</div>`;
@@ -2083,6 +2086,7 @@ function renderWrite(host){
       const o = opts[+b.dataset.i];
       savePhrase(o.zh, o.py, o.note || ""); b.classList.add("done");
       try { stopSpeech(); speak(o.zh, "m"); } catch(e){}
+      offerSay(out, o.zh);
     });
   };
   const failOut = (out, e) => { out.innerHTML = `<div class="hw"><b>Couldn't get an answer</b>${esc(handleAIError(e))}</div>`; };
@@ -2513,6 +2517,39 @@ function segmentZh(zh){
   return out;
 }
 // Words she teaches in answer to "how do I say…?" go straight into Cards.
+// Say it back: the browser listens (Chinese, zh-CN) and checks the characters.
+// It does not score tones yet, and the result says so.
+function charMatch(target, heard){
+  const tc = [...target]; if (!tc.length) return 0;
+  const hc = new Set([...heard]);
+  return tc.filter(c => hc.has(c)).length / tc.length;
+}
+function sayBack(target, out){
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!R){ out.innerHTML = `<p class="sub">Speech check isn't supported in this browser. Chrome on Android usually works.</p>`; return; }
+  const r = new R();
+  r.lang = "zh-CN"; r.interimResults = false; r.maxAlternatives = 3;
+  out.innerHTML = `<p class="sub">Listening… say it now.</p>`;
+  r.onresult = e => {
+    const alts = [...e.results[0]].map(a => a.transcript.replace(/\s/g, ""));
+    const best = alts.reduce((b, a) => charMatch(target, a) > charMatch(target, b) ? a : b, alts[0] || "");
+    const ok = charMatch(target, best) >= 0.8;
+    out.innerHTML = `<div class="note"><b>You said:</b> ${esc(best || "(nothing)")}<br>
+      ${ok ? "Well done. The characters match." : "Close. Listen to it again, then try once more."}
+      <span class="sub" style="display:block;margin-top:4px">This checks the characters, not your tones yet.</span></div>
+      <button class="btn" data-again>Try again</button>`;
+    out.querySelector("[data-again]").onclick = () => sayBack(target, out);
+  };
+  r.onerror = e => { out.innerHTML = `<p class="sub">Couldn't hear that (${esc(e.error || "error")}). Check the microphone is allowed for this app, then try again.</p>`; };
+  try { r.start(); } catch(e){ out.innerHTML = `<p class="sub">Couldn't start listening. Try again.</p>`; }
+}
+// Adds a "Say it back" button under a result list.
+function offerSay(out, zh){
+  let slot = out.querySelector(".saySlot");
+  if (!slot){ out.insertAdjacentHTML("beforeend", `<div class="saySlot"></div>`); slot = out.querySelector(".saySlot"); }
+  slot.innerHTML = `<button class="btn" data-say>Say it back</button><div class="sayOut"></div>`;
+  slot.querySelector("[data-say]").onclick = () => sayBack(zh, slot.querySelector(".sayOut"));
+}
 // Whole phrases that are not single list words (e.g. 买单) are kept in their own
 // list, so you can hear and remove them. Their parts still go into your cards.
 function savePhrase(zh, py, en){
@@ -2870,11 +2907,11 @@ function renderWords(reset){
       const ql = q.toLowerCase(), qt = toneless(q);
       wMatches = base.filter(w => w.s.includes(q) || w.t.includes(q) || (w.cw && w.cw.includes(q)) || toneless(w.py).includes(qt) || w.jp.replace(/\s/g,"").includes(ql.replace(/\s/g,"")) || w.m.toLowerCase().includes(ql));
     }
-    wShown = 0; $("wl").innerHTML = (wFilter === "mine" && !q) ? phrasesHTML() : "";
+    wShown = 0; $("wl").innerHTML = ((wFilter === "mine" || wFilter === "all") && !q) ? phrasesHTML() : "";
   }
   const slice = wMatches.slice(wShown, wShown + 60); wShown += slice.length;
   $("wl").insertAdjacentHTML("beforeend", slice.map(w => `<li><button data-r="${w.rank}"><span class="rk">${w.rank}</span><span><span class="han">${esc(w.s)}</span> <span class="py">${pyHTML(w)}</span><span class="m">${esc(firstSense(w))}</span></span><span class="dot ${status(w.rank)}" title="${status(w.rank)==="k"?"Known":status(w.rank)==="l"?"Learning":"Not started"}"></span></button></li>`).join(""));
-  if (!wMatches.length && !(wFilter === "mine" && !$("q").value.trim() && Object.keys(S.phrases||{}).length)) $("wl").innerHTML = `<li class="sub" style="padding:14px 0">${wFilter==="mine" ? "Nothing saved yet. Words she uses in conversation land here." : 'No matches. Try pinyin without tones, e.g. "xihuan".'}</li>`;
+  if (!wMatches.length && !((wFilter === "mine" || wFilter === "all") && !$("q").value.trim() && Object.keys(S.phrases||{}).length)) $("wl").innerHTML = `<li class="sub" style="padding:14px 0">${wFilter==="mine" ? "Nothing saved yet. Words she uses in conversation land here." : 'No matches. Try pinyin without tones, e.g. "xihuan".'}</li>`;
   $("more").hidden = wShown >= wMatches.length;
 }
 let qTimer; $("q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(() => renderWords(true), 200); });
