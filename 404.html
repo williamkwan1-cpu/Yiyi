@@ -1245,21 +1245,40 @@ function status(rank){ const c=S.srs[rank]; if (!c) return ""; return c.i>=21 ? 
 
 // ---------- audio ----------
 const TTS = { ok: "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined", m:null, c:null };
+// Among voices for the same language, prefer the more natural ones: network
+// voices (Google, Microsoft) sound clearer than the small offline ones.
+function voiceScore(v){
+  const n = `${v.name || ""} ${v.voiceURI || ""}`;
+  let s = 0;
+  if (v.localService === false) s += 4;
+  if (/Google|Microsoft|Natural|Neural|Premium|Enhanced/i.test(n)) s += 3;
+  return s;
+}
 function pickVoices(){
   if (!TTS.ok) return;
   const vs = speechSynthesis.getVoices() || [];
   const norm = v => (v.lang||"").replace("_","-").toLowerCase();
-  TTS.m = vs.find(v => norm(v)==="zh-cn") || vs.find(v => /^cmn|zh-hans|^zh$/.test(norm(v))) || vs.find(v => norm(v).startsWith("zh") && !/hk|yue|tw/.test(norm(v))) || null;
-  TTS.c = vs.find(v => norm(v)==="zh-hk") || vs.find(v => /^yue/.test(norm(v))) || null;
+  const best = test => vs.filter(test).sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null;
+  TTS.m = best(v => { const n = norm(v); return n === "zh-cn" || /^cmn|zh-hans|^zh$/.test(n) || (n.startsWith("zh") && !/hk|yue|tw/.test(n)); });
+  TTS.c = best(v => { const n = norm(v); return n === "zh-hk" || /^yue/.test(n); });
   renderAudioNote();
 }
 if (TTS.ok){ pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; setTimeout(pickVoices, 800); }
 function speak(text, lang, onend){
   if (!TTS.ok || !text) { onend && onend(); return; }
+  // Without a Cantonese voice the phone would read Cantonese characters as
+  // Mandarin, which teaches the wrong sounds. Say so instead.
+  if (lang === "c" && !TTS.c){
+    toast("No Cantonese voice on this phone yet. See the note on Today.");
+    onend && onend(); return;
+  }
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang === "c" ? "zh-HK" : "zh-CN";
   const v = lang === "c" ? TTS.c : TTS.m; if (v) u.voice = v;
-  u.rate = +S.settings.rate || 0.85;
+  // Single words are slower, so they are easier to hear clearly.
+  const short = [...text].length <= 4;
+  const base = +S.settings.rate || 0.85;
+  u.rate = short ? Math.min(base, 0.75) : base;
   if (onend) { u.onend = onend; u.onerror = onend; }
   speechSynthesis.speak(u);
 }
@@ -1274,6 +1293,7 @@ function renderAudioNote(){
   const el = $("audioNote"); if (!el) return;
   if (!TTS.ok) { el.innerHTML = `<div class="note">Sound isn't available in this viewer. Open this page in Chrome (⋮ → Open in browser) to hear Mandarin and Cantonese.</div>`; return; }
   const miss = [!TTS.m && "Chinese (Mandarin)", !TTS.c && "Cantonese (Hong Kong)"].filter(Boolean);
+  // A voice that is installed but offline-only still works; only say so when none exists.
   el.innerHTML = miss.length ? `<div class="note">No ${miss.join(" or ")} voice found on this phone yet. Add it under Settings → Text-to-speech → Google → Install voice data, then reopen this page.</div>` : "";
 }
 // ---------- speech recognition ----------
