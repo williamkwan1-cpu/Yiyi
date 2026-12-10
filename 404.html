@@ -842,6 +842,9 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
+.phr{display:flex;align-items:center;gap:8px}
+.phr > button[data-p]{flex:1;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:10px 0;cursor:pointer}
+.pdel{background:none;border:0;color:var(--muted);font-size:22px;padding:6px 10px;cursor:pointer}
 .xbox{width:240px;max-width:100%;height:auto;aspect-ratio:1;margin:12px auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m)}
 .xbox svg{width:100%;height:100%}
 .xpad{margin-top:18px;text-align:center}
@@ -2057,7 +2060,7 @@ function renderWrite(host){
         </button>`).join("")}</div>`;
       $("wOut").querySelectorAll(".wopt").forEach(b => b.onclick = () => {
         const o = opts[+b.dataset.i];
-        saveTaught(o.zh); b.classList.add("done");
+        savePhrase(o.zh, o.py, en); b.classList.add("done");
         try { stopSpeech(); speak(o.zh, "m"); } catch(e){}
       });
     } catch(e){
@@ -2078,7 +2081,7 @@ function renderWrite(host){
       </button>`).join("")}</div>`;
     out.querySelectorAll(".wopt").forEach(b => b.onclick = () => {
       const o = opts[+b.dataset.i];
-      saveTaught(o.zh); b.classList.add("done");
+      savePhrase(o.zh, o.py, o.note || ""); b.classList.add("done");
       try { stopSpeech(); speak(o.zh, "m"); } catch(e){}
     });
   };
@@ -2115,7 +2118,7 @@ function renderWrite(host){
         <span class="wnote">${esc(d.why || (same ? "Looks natural." : ""))}</span>
         <button class="btn" id="cSay" style="margin-top:10px">Hear it and save its words</button>
       </div>`;
-      $("cSay").onclick = () => { saveTaught(fixed); try { stopSpeech(); speak(fixed, "m"); } catch(e){} };
+      $("cSay").onclick = () => { savePhrase(fixed, d.py, ""); try { stopSpeech(); speak(fixed, "m"); } catch(e){} };
     } catch(e){ failOut($("cOut"), e); }
     finally { $("cGo").disabled = false; }
   };
@@ -2191,7 +2194,7 @@ function renderPhoto(host){
           : `<div class="note">No Chinese text found in that photo. Try a closer shot of the words.</div>`}`;
       $("pOut").querySelectorAll(".pitem2").forEach(b => b.onclick = () => {
         const it = items[+b.dataset.i];
-        saveTaught(it.zh); b.classList.add("done");
+        savePhrase(it.zh, it.py, it.en); b.classList.add("done");
         try { stopSpeech(); speak(it.zh, "m"); } catch(e){}
       });
     } catch(e){
@@ -2510,6 +2513,16 @@ function segmentZh(zh){
   return out;
 }
 // Words she teaches in answer to "how do I say…?" go straight into Cards.
+// Whole phrases that are not single list words (e.g. 买单) are kept in their own
+// list, so you can hear and remove them. Their parts still go into your cards.
+function savePhrase(zh, py, en){
+  if (zh.length > 1 && !GLOSS.has(zh)){
+    S.phrases = S.phrases || {};
+    if (!S.phrases[zh]){ S.phrases[zh] = {py: py || "", en: en || "", t: today()}; toast("Phrase saved to Words"); }
+    save();
+  }
+  saveTaught(zh);
+}
 function saveTaught(text){
   let n = 0;
   for (const x of segmentZh(text)){
@@ -2857,16 +2870,28 @@ function renderWords(reset){
       const ql = q.toLowerCase(), qt = toneless(q);
       wMatches = base.filter(w => w.s.includes(q) || w.t.includes(q) || (w.cw && w.cw.includes(q)) || toneless(w.py).includes(qt) || w.jp.replace(/\s/g,"").includes(ql.replace(/\s/g,"")) || w.m.toLowerCase().includes(ql));
     }
-    wShown = 0; $("wl").innerHTML = "";
+    wShown = 0; $("wl").innerHTML = (wFilter === "mine" && !q) ? phrasesHTML() : "";
   }
   const slice = wMatches.slice(wShown, wShown + 60); wShown += slice.length;
   $("wl").insertAdjacentHTML("beforeend", slice.map(w => `<li><button data-r="${w.rank}"><span class="rk">${w.rank}</span><span><span class="han">${esc(w.s)}</span> <span class="py">${pyHTML(w)}</span><span class="m">${esc(firstSense(w))}</span></span><span class="dot ${status(w.rank)}" title="${status(w.rank)==="k"?"Known":status(w.rank)==="l"?"Learning":"Not started"}"></span></button></li>`).join(""));
-  if (!wMatches.length) $("wl").innerHTML = `<li class="sub" style="padding:14px 0">${wFilter==="mine" ? "Nothing saved yet. Words she uses in conversation land here." : 'No matches. Try pinyin without tones, e.g. "xihuan".'}</li>`;
+  if (!wMatches.length && !(wFilter === "mine" && !$("q").value.trim() && Object.keys(S.phrases||{}).length)) $("wl").innerHTML = `<li class="sub" style="padding:14px 0">${wFilter==="mine" ? "Nothing saved yet. Words she uses in conversation land here." : 'No matches. Try pinyin without tones, e.g. "xihuan".'}</li>`;
   $("more").hidden = wShown >= wMatches.length;
 }
 let qTimer; $("q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(() => renderWords(true), 200); });
 $("more").onclick = () => renderWords(false);
-$("wl").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) openSheet(BYRANK.get(+b.dataset.r)); });
+$("wl").addEventListener("click", e => {
+  const b = e.target.closest("[data-r]"); if (b) { openSheet(BYRANK.get(+b.dataset.r)); return; }
+  const del = e.target.closest("[data-pd]");
+  if (del){ delete S.phrases[del.dataset.pd]; save(); renderWords(true); return; }
+  const ph = e.target.closest("[data-p]");
+  if (ph){ try { stopSpeech(); speak(ph.dataset.p, "m"); } catch(err){} }
+});
+function phrasesHTML(){
+  const ps = Object.entries(S.phrases || {});
+  if (!ps.length) return "";
+  return `<li class="sub" style="padding:8px 0 4px">Phrases you saved</li>` + ps.map(([zh, p]) =>
+    `<li class="phr"><button data-p="${esc(zh)}"><span class="han">${esc(zh)}</span> <span class="py">${esc(p.py || "")}</span><span class="m">${esc(p.en || "")}</span></button><button class="pdel" data-pd="${esc(zh)}" aria-label="Remove ${esc(zh)}">×</button></li>`).join("");
+}
 function openSheet(w){
   const c = S.srs[w.rank];
   $("sheetPanel").innerHTML = `<button class="close" id="xs" aria-label="Close">×</button><p class="sub" style="text-align:left">#${w.rank} · HSK ${esc(w.l21)} (2021) · ${esc(w.l25)} (2025)</p>
