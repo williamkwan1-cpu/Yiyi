@@ -842,6 +842,16 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
+.lk-groups{display:grid;gap:10px;margin-top:10px}
+.lk-card{padding:14px 16px}
+.lk-title{font-family:var(--serif);font-weight:600;margin-bottom:8px}
+.lk-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.lk-item{display:flex;flex-direction:column;gap:2px;align-items:flex-start;font-size:15px}
+.lk-zh{font-size:40px;font-weight:600;line-height:1.1}
+.lk-q{font-size:18px;margin:10px 0 14px}
+.lk-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lk-opt{padding:10px 4px}
+.lk-opt .lk-zh{font-size:36px}
 .cantoFront{font-size:56px;font-weight:600;line-height:1.3;margin:8px 0 14px}
 .cantoFront.sent{font-size:30px;line-height:1.6}
 .cantoCard #cantoBack{margin:6px 0 12px}
@@ -2913,6 +2923,74 @@ h1{font:600 16px system-ui,sans-serif;margin:0 0 8px}
   setTimeout(() => { try { w.focus(); w.print(); } catch(e){} }, 300);
 }
 
+// Characters that differ by one stroke, where the meaning changes. Learn them as a group.
+const LOOKALIKES = [
+  {group: "大 / 太 / 天", items: [
+    {zh: "大", py: "dà", en: "big", note: "The base shape."},
+    {zh: "太", py: "tài", en: "too, very", note: "Adds a dot above."},
+    {zh: "天", py: "tiān", en: "sky, day", note: "Adds a bar above."}]},
+  {group: "王 / 玉", items: [
+    {zh: "王", py: "wáng", en: "king", note: "The base shape."},
+    {zh: "玉", py: "yù", en: "jade", note: "Adds a dot above."}]},
+  {group: "十 / 千", items: [
+    {zh: "十", py: "shí", en: "ten", note: "The base shape."},
+    {zh: "千", py: "qiān", en: "thousand", note: "Adds a short stroke at the top left."}]},
+  {group: "白 / 百", items: [
+    {zh: "白", py: "bái", en: "white", note: "The base shape."},
+    {zh: "百", py: "bǎi", en: "hundred", note: "Adds a bar above."}]},
+  {group: "木 / 末 / 本", items: [
+    {zh: "木", py: "mù", en: "tree, wood", note: "The base shape."},
+    {zh: "末", py: "mò", en: "end", note: "Adds a bar above."},
+    {zh: "本", py: "běn", en: "root, book", note: "Adds a bar below."}]},
+  {group: "二 / 三", items: [
+    {zh: "二", py: "èr", en: "two", note: "Two horizontal strokes."},
+    {zh: "三", py: "sān", en: "three", note: "Adds one more horizontal stroke."}]}
+];
+function renderLookalikes(){
+  const box = $("lkBox"); if (!box) return;
+  box.innerHTML = `<h2 style="margin-top:30px">Lookalike characters</h2>
+    <p class="sub">Some characters differ by one stroke, and the meaning changes. Learn them as a group.</p>
+    <div class="lk-groups">${LOOKALIKES.map(g => `<div class="card lk-card">
+      <div class="lk-title">${esc(g.group)}</div>
+      <div class="lk-row">${g.items.map(it => `<div class="lk-item">
+        <span class="han lk-zh">${esc(it.zh)}</span>
+        <span class="py">${esc(it.py)}</span>
+        <span>${esc(it.en)}</span>
+        <span class="sub">${esc(it.note)}</span></div>`).join("")}</div></div>`).join("")}</div>
+    <div class="btnrow"><button class="btn primary" id="lkQuiz">Quiz me</button></div>
+    <div id="lkOut"></div>`;
+  $("lkQuiz").onclick = lkStart;
+}
+let lkQ = [], lkI = 0, lkScore = 0;
+function lkStart(){
+  const pool = [];
+  LOOKALIKES.forEach(g => g.items.forEach(it => pool.push({it, g})));
+  lkQ = pool.sort(() => Math.random() - 0.5).slice(0, 8);
+  lkI = 0; lkScore = 0; lkAsk();
+}
+function lkAsk(){
+  const out = $("lkOut");
+  if (lkI >= lkQ.length){
+    out.innerHTML = `<div class="card phrase"><h2>${lkScore} of ${lkQ.length} right</h2><button class="btn primary" id="lkAgain" style="margin-top:10px">Another round</button></div>`;
+    $("lkAgain").onclick = lkStart;
+    return;
+  }
+  const q = lkQ[lkI], opts = q.g.items;
+  out.innerHTML = `<div class="card phrase"><p class="sub">${lkI + 1} of ${lkQ.length}</p>
+    <div class="lk-q">Which one means <b>${esc(q.it.en)}</b>?</div>
+    <div class="lk-opts">${opts.map((o, i) => `<button class="btn ghost lk-opt" data-i="${i}"><span class="han lk-zh">${esc(o.zh)}</span></button>`).join("")}</div>
+    <div id="lkFb"></div></div>`;
+  out.querySelectorAll(".lk-opt").forEach(b => b.onclick = () => {
+    const ok = opts[+b.dataset.i].zh === q.it.zh;
+    out.querySelectorAll(".lk-opt").forEach(x => x.disabled = true);
+    if (ok) lkScore++;
+    $("lkFb").innerHTML = `<div class="note">${ok ? "Right." : `Not quite. ${esc(q.it.zh)} means ${esc(q.it.en)}.`} ${esc(q.it.note)}</div>
+      <div class="btnrow"><button class="btn" id="lkNext">Next</button><button class="btn ghost" id="lkPad">Practise ${esc(q.it.zh)} on the pad</button></div>`;
+    $("lkNext").onclick = () => { lkI++; lkAsk(); };
+    $("lkPad").onclick = () => loadStrokes().then(() => openPad(q.it.zh)).catch(() => toast("Couldn't load the stroke data. Check your connection."));
+  });
+}
+
 function renderWrite(host){
   host.innerHTML = `
     <h2>Write it in Chinese</h2>
@@ -2940,6 +3018,7 @@ function renderWrite(host){
     <input id="anyIn" class="search" placeholder="Type a Cantonese word or Jyutping" autocomplete="off" aria-label="Word or phrase">
     <div class="btnrow"><button class="btn" id="anyMic">🎙 Say it</button><button class="btn primary" id="anyGo">Show all three</button></div>
     <div id="anyOut"></div>
+    <div id="lkBox"></div>
     <h2 style="margin-top:30px">Practise writing characters</h2>
     <p class="sub">Trace the characters from words you've saved, one stroke at a time. Or print a sheet to practise on paper.</p>
     <div id="xChars"></div>
@@ -3028,6 +3107,8 @@ function renderWrite(host){
     } catch(e){ failOut($("cOut"), e); }
     finally { $("cGo").disabled = false; }
   };
+
+  renderLookalikes();
 
   // ---- Any language in, all three out ----
   const LANGS = {
@@ -3174,6 +3255,7 @@ function renderScenes(){
   const host = $("sceneList");
   if (!aiOn()){
     host.innerHTML = `<div class="note"><b>Add a key first.</b><br>Open settings — the ⚙ on Today. Google Gemini's free tier costs nothing and needs no card; a Claude key also works. Then come back and pick something to talk about. Cards, drills and the word list work without it.</div>`;
+    if (talkMode === "write"){ host.insertAdjacentHTML("beforeend", `<div id="lkBox"></div>`); renderLookalikes(); }
     return;
   }
   if (talkMode === "write"){ renderWrite(host); return; }
