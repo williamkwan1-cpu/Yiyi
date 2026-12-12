@@ -1089,6 +1089,43 @@ nav.tabs button .ico{font-size:20px}
 @keyframes prPulse{0%,100%{transform:rotate(-90deg) scale(1)}50%{transform:rotate(-90deg) scale(1.03)}}
 @keyframes prPop{0%{transform:scale(.97)}50%{transform:scale(1.02)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion: reduce){.pr-live,.pr-hero.pr-pop{animation:none!important}.pr-fill{transition:none!important}}
+
+/* kids corner */
+.kids-hero{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#FFF4D6,#FCE3C2);border-radius:22px;padding:14px;margin:8px 0 12px}
+.kids-hero .kids-face{width:88px;height:88px;flex:0 0 auto;border-radius:50%;overflow:hidden}
+.kids-hero .kids-face svg{width:100%;height:100%;display:block}
+.kids-hero h2{margin:0;font-size:22px}
+.kids-stars{font-weight:600;margin-top:4px}
+.kids-row{display:flex;gap:8px;margin:8px 0}
+.kids-row .btn{flex:1 1 0;min-height:48px}
+.kids-row .btn.on{background:var(--yue);color:#fff;border-color:transparent}
+.kids-tabs{display:flex;gap:8px;margin:10px 0 12px}
+.kids-tabs .btn{flex:1 1 0;min-height:48px}
+.kids-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kid-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;min-height:44px;transition:transform .15s}
+.kid-card:active{transform:scale(.96)}
+.kid-e{font-size:44px;line-height:1.1}
+.kid-zh{font-family:var(--han);font-size:24px;line-height:1.2}
+.kid-py{font-size:14px;color:var(--muted)}
+.kid-en{font-size:15px;font-weight:600}
+.kids-little .kid-e{font-size:60px}
+.kids-little .kid-en{font-size:18px}
+.kid-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.kid-opt{min-height:88px;border-radius:20px;border:2px solid var(--line);background:var(--card);font-size:44px;cursor:pointer;font:inherit}
+.kid-opt:disabled{opacity:.6}
+.kid-chat{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.kid-bub{max-width:88%;padding:12px 14px;border-radius:18px;line-height:1.5}
+.kid-bub.kid{align-self:flex-end;background:var(--seal-wash);color:var(--ink)}
+.kid-bub.mochi{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.kid-bub .zh{font-family:var(--han);font-size:20px}
+.kid-bub .py{font-size:13px;color:var(--muted)}
+.kid-bub .en{font-size:14px;color:var(--muted);margin-top:4px}
+.kid-say{margin-top:6px;min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);background:var(--paper);cursor:pointer}
+.kid-input{display:flex;gap:8px;margin-top:8px}
+.kid-input input{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit;color:var(--ink)}
+.kid-input .btn{width:auto;flex:0 0 auto;min-height:48px;margin:0}
+.kid-note{font-size:13px;color:var(--muted);margin-top:10px}
+@media (prefers-reduced-motion: reduce){.kid-card{transition:none}}
 </style>
 </head>
 <body>
@@ -1107,6 +1144,7 @@ nav.tabs button .ico{font-size:20px}
   <div id="planBox" class="sixmo"></div>
   <div class="btnrow readerRow"><button class="btn primary" id="openReader">📖 Read</button><button class="btn primary" id="openLook">📷 Look at something</button></div>
   <button class="btn ghost readerBtn" id="openCanto">🈶 Cantonese reading</button>
+  <button class="btn ghost readerBtn" id="openKids">🧒 Kids corner</button>
   <div id="bridgeCard"></div>
 
   <div class="todo" id="todoList"></div>
@@ -2641,6 +2679,216 @@ function renderPlan(){
 }
 let planTick = null;
 
+
+// ---------- Kids corner ----------
+// Curated picture words for children. Cantonese uses traditional characters and Jyutping.
+const KIDS = [
+  {e:"👩", zh:"妈妈", py:"māma", c:"媽媽", jp:"maa1 maa1", en:"mum"},
+  {e:"👨", zh:"爸爸", py:"bàba", c:"爸爸", jp:"baa4 baa1", en:"dad"},
+  {e:"👋", zh:"你好", py:"nǐ hǎo", c:"你好", jp:"nei5 hou2", en:"hello"},
+  {e:"🙏", zh:"谢谢", py:"xièxie", c:"多謝", jp:"do1 ze6", en:"thank you"},
+  {e:"❤️", zh:"我爱你", py:"wǒ ài nǐ", c:"我愛你", jp:"ngo5 oi3 nei5", en:"I love you"},
+  {e:"🐶", zh:"狗", py:"gǒu", c:"狗", jp:"gau2", en:"dog"},
+  {e:"🐱", zh:"猫", py:"māo", c:"貓", jp:"maau1", en:"cat"},
+  {e:"🐟", zh:"鱼", py:"yú", c:"魚", jp:"jyu4", en:"fish"},
+  {e:"🍎", zh:"苹果", py:"píngguǒ", c:"蘋果", jp:"ping4 gwo2", en:"apple"},
+  {e:"💧", zh:"水", py:"shuǐ", c:"水", jp:"seoi2", en:"water"},
+  {e:"☀️", zh:"太阳", py:"tàiyáng", c:"太陽", jp:"taai3 joeng4", en:"sun"},
+  {e:"🌙", zh:"月亮", py:"yuèliang", c:"月亮", jp:"jyut6 loeng6", en:"moon"},
+  {e:"⭐", zh:"星星", py:"xīngxing", c:"星星", jp:"sing1 sing1", en:"star"},
+  {e:"🌸", zh:"花", py:"huā", c:"花", jp:"faa1", en:"flower"},
+  {e:"📖", zh:"书", py:"shū", c:"書", jp:"syu1", en:"book"},
+  {e:"🔴", zh:"红", py:"hóng", c:"紅", jp:"hung4", en:"red"},
+  {e:"🔵", zh:"蓝", py:"lán", c:"藍", jp:"laam4", en:"blue"},
+  {e:"🟡", zh:"黄", py:"huáng", c:"黃", jp:"wong4", en:"yellow"},
+  {e:"🟢", zh:"绿", py:"lǜ", c:"綠", jp:"luk6", en:"green"},
+  {e:"🐘", zh:"大", py:"dà", c:"大", jp:"daai6", en:"big"},
+  {e:"🐭", zh:"小", py:"xiǎo", c:"細", jp:"sai3", en:"small"},
+  {e:"🍽️", zh:"吃", py:"chī", c:"食", jp:"sik6", en:"eat"},
+  {e:"🥤", zh:"喝", py:"hē", c:"飲", jp:"jam2", en:"drink"},
+  {e:"😊", zh:"快乐", py:"kuàilè", c:"快樂", jp:"faai3 lok6", en:"happy"},
+  {e:"1️⃣", zh:"一", py:"yī", c:"一", jp:"jat1", en:"one"},
+  {e:"2️⃣", zh:"二", py:"èr", c:"二", jp:"ji6", en:"two"},
+  {e:"3️⃣", zh:"三", py:"sān", c:"三", jp:"saam1", en:"three"}
+];
+function kidsState(){
+  if (!S.kids || typeof S.kids !== "object") S.kids = {};
+  const k = S.kids;
+  if (k.band !== "big") k.band = "little";
+  if (k.lang !== "yue") k.lang = "man";
+  if (typeof k.stars !== "number") k.stars = 0;
+  if (!k.seen || typeof k.seen !== "object") k.seen = {};
+  if (k.ai === undefined) k.ai = true;
+  return k;
+}
+let kidsTab = "pics", kidsQ = null, kidsChat = [], kidsBusy = false;
+const kidWord = (w, k) => k.lang === "yue"
+  ? {show: w.c, roman: w.jp, say: w.c, lang: "c"}
+  : {show: w.zh, roman: w.py, say: w.zh, lang: "m"};
+const kidSpeak = (text, lang) => { try { stopSpeech(); speak(text, lang); } catch(e){} };
+function openKids(){
+  kidsState();
+  $("kids").hidden = false; document.body.style.overflow = "hidden";
+  $("kidsGrown").onclick = () => gateGrown(renderGrown);
+  renderKids();
+}
+function closeKids(){ $("kids").hidden = true; document.body.style.overflow = ""; stopSpeech(); }
+function gateGrown(then){
+  const a = 2 + Math.floor(Math.random() * 8), b = 2 + Math.floor(Math.random() * 8);
+  $("kidsBody").innerHTML = `<div class="card phrase" style="margin-top:12px">
+    <h2>Grown-up check</h2>
+    <p class="sub">Please answer to continue: what is ${a} + ${b}?</p>
+    <input id="gateAns" class="pr-input" inputmode="numeric" aria-label="Answer">
+    <div class="btnrow"><button class="btn primary" id="gateOk">Continue</button><button class="btn ghost" id="gateNo">Back</button></div></div>`;
+  $("gateNo").onclick = renderKids;
+  $("gateOk").onclick = () => { if (Number($("gateAns").value) === a + b) then(); else toast("Not quite. Try again."); };
+}
+function renderKids(){
+  const k = kidsState();
+  const seenN = Object.keys(k.seen).length;
+  const tab = t => `<button class="btn ${kidsTab === t ? "primary" : "ghost"}" data-tab="${t}">${t === "pics" ? "🖼 Pictures" : t === "find" ? "🎯 Find it" : "💬 Ask Mochi"}</button>`;
+  const hasKey = aiOn();
+  $("kidsBody").innerHTML = `
+    <div class="kids-hero">
+      <div class="kids-face">${MOCHI_HTML}</div>
+      <div>
+        <h2>Hi, I'm Mochi!</h2>
+        <div class="kids-stars">⭐ ${k.stars} stars · ${seenN} words met</div>
+      </div>
+    </div>
+    <div class="kids-row">
+      <button class="btn ${k.band === "little" ? "on" : ""}" data-band="little">Little (3–5)</button>
+      <button class="btn ${k.band === "big" ? "on" : ""}" data-band="big">Big (6–12)</button>
+    </div>
+    <div class="kids-row">
+      <button class="btn ${k.lang === "man" ? "on" : ""}" data-lang="man">普通话 Mandarin</button>
+      <button class="btn ${k.lang === "yue" ? "on" : ""}" data-lang="yue">粵語 Cantonese</button>
+    </div>
+    <div class="kids-tabs">${tab("pics")}${tab("find")}${tab("chat")}</div>
+    <div id="kidsPane" class="${k.band === "little" ? "kids-little" : ""}"></div>`;
+  $("kidsBody").querySelectorAll("[data-band]").forEach(b => b.onclick = () => { k.band = b.dataset.band; save(); renderKids(); });
+  $("kidsBody").querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { k.lang = b.dataset.lang; save(); kidsQ = null; renderKids(); });
+  $("kidsBody").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { kidsTab = b.dataset.tab; if (kidsTab === "find" && !kidsQ) kidsNewQ(); renderKids(); });
+  const pane = $("kidsPane");
+  if (kidsTab === "pics") renderKidsPics(pane, k);
+  else if (kidsTab === "find") renderKidsFind(pane, k);
+  else renderKidsChat(pane, k, hasKey);
+}
+function renderKidsPics(pane, k){
+  pane.innerHTML = `<p class="sub" style="margin:4px 0 10px">Tap a picture to hear it.</p>
+    <div class="kids-grid">${KIDS.map((w, i) => {
+      const x = kidWord(w, k);
+      return `<button class="kid-card" data-i="${i}" aria-label="${esc(x.show)} ${esc(w.en)}">
+        <span class="kid-e">${w.e}</span>
+        <span class="kid-zh">${esc(x.show)}</span>
+        ${k.band === "big" ? `<span class="kid-py">${esc(x.roman)}</span>` : ""}
+        <span class="kid-en">${esc(w.en)}</span></button>`;
+    }).join("")}</div>`;
+  pane.querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
+    const w = KIDS[+b.dataset.i], x = kidWord(w, k);
+    if (!k.seen[w.en]){ k.seen[w.en] = 1; k.stars += 1; save(); toast("⭐ New word! +1 star"); }
+    kidSpeak(x.say, x.lang);
+  });
+}
+function kidsNewQ(){
+  const k = S.kids;
+  const i = Math.floor(Math.random() * KIDS.length);
+  const others = KIDS.map((_, j) => j).filter(j => j !== i).sort(() => Math.random() - 0.5).slice(0, 2);
+  const opts = [i, ...others].sort(() => Math.random() - 0.5);
+  kidsQ = {i, opts, done: false, wrong: false};
+  if (k) kidSpeak(kidWord(KIDS[i], k).say, kidWord(KIDS[i], k).lang);
+}
+function renderKidsFind(pane, k){
+  if (!kidsQ) kidsNewQ();
+  const w = KIDS[kidsQ.i], x = kidWord(w, k);
+  pane.innerHTML = `<div class="card phrase" style="text-align:center">
+      <p class="sub" style="margin:0">Listen, then tap the picture that matches.</p>
+      <div class="han" style="font-size:30px;margin:10px 0 2px">${esc(x.show)}</div>
+      <button class="btn ghost" id="kidsHear">🔊 Hear it again</button>
+      <div class="kid-opts">${kidsQ.opts.map((j, n) => `<button class="kid-opt" data-o="${j}" aria-label="Option ${n + 1}">${KIDS[j].e}</button>`).join("")}</div>
+      <div id="kidsFb" style="margin-top:12px"></div>
+    </div>`;
+  $("kidsHear").onclick = () => kidSpeak(x.say, x.lang);
+  pane.querySelectorAll("[data-o]").forEach(b => b.onclick = () => {
+    if (kidsQ.done) return;
+    if (+b.dataset.o === kidsQ.i){
+      kidsQ.done = true;
+      k.stars += 1; k.seen[w.en] = 1; save();
+      $("kidsFb").innerHTML = `<div class="note">🎉 Well done! ${esc(w.en)} is ${esc(x.show)}.</div>
+        <button class="btn primary" id="kidsNext" style="margin-top:10px">Next</button>`;
+      $("kidsNext").onclick = () => { kidsNewQ(); renderKids(); };
+      kidSpeak("对！", "m");
+    } else {
+      b.disabled = true;
+      $("kidsFb").innerHTML = `<div class="note">Almost! Try another picture.</div>`;
+    }
+  });
+}
+function renderKidsChat(pane, k, hasKey){
+  const starters = k.lang === "yue"
+    ? [["你好！", "Hello!"], ["你最钟意乜嘢颜色？", "What colour do you like?"], ["讲个故仔俾我听", "Tell me a little story"]]
+    : [["你好！", "Hello!"], ["你喜欢什么颜色？", "What colour do you like?"], ["给我讲个故事吧", "Tell me a story"]];
+  const bubbles = kidsChat.map((m, i) => m.who === "kid"
+    ? `<div class="kid-bub kid"><div class="zh">${esc(m.zh)}</div></div>`
+    : `<div class="kid-bub mochi"><div class="zh">${esc(m.zh)}</div><div class="py">${esc(m.py || "")}</div><div class="en">${esc(m.en || "")}</div>
+        <button class="kid-say" data-r="${i}" aria-label="Hear Mochi">🔊</button></div>`).join("");
+  pane.innerHTML = `
+    ${!hasKey ? `<div class="note">Mochi needs a grown-up to add the key in the grown-up settings first.</div>` : ""}
+    ${!k.ai ? `<div class="note">Mochi's chat is switched off by a grown-up.</div>` : ""}
+    <div class="kid-chat" id="kidChat">${bubbles || `<p class="sub">Say hello to Mochi, or tap a starter.</p>`}</div>
+    <div class="kids-row" style="flex-wrap:wrap">${starters.map(([z]) => `<button class="btn ghost" data-s="${esc(z)}" style="flex:1 1 40%">${esc(z)}</button>`).join("")}</div>
+    <form class="kid-input" id="kidForm" autocomplete="off">
+      <input id="kidIn" maxlength="120" placeholder="${k.lang === "yue" ? "打字" : "打字或说"}" aria-label="Message to Mochi">
+      <button class="btn primary" type="submit" ${kidsBusy ? "disabled" : ""}>Send</button>
+    </form>
+    <p class="kid-note">Chats are not saved. Mochi's replies come from the AI service your grown-up set up.</p>`;
+  pane.querySelectorAll("[data-s]").forEach(b => b.onclick = () => kidsAsk(b.dataset.s));
+  pane.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { const m = kidsChat[+b.dataset.r]; kidSpeak(m.zh, k.lang === "yue" ? "c" : "m"); });
+  $("kidForm").onsubmit = e => { e.preventDefault(); kidsAsk($("kidIn").value); };
+  const c = $("kidChat"); if (c) c.scrollTop = c.scrollHeight;
+}
+async function kidsAsk(text){
+  const k = kidsState();
+  text = String(text || "").trim().slice(0, 120);
+  if (!text || kidsBusy) return;
+  if (!aiOn()){ toast("A grown-up needs to add the key first."); return; }
+  if (!k.ai){ toast("Mochi's chat is switched off by a grown-up."); return; }
+  kidsChat.push({who:"kid", zh:text});
+  kidsBusy = true; renderKids();
+  const yue = k.lang === "yue";
+  const lang = yue ? "Cantonese, written in traditional Chinese characters, with Jyutping as the romanisation" : "Mandarin, written in simplified Chinese characters, with pinyin with tone marks as the romanisation";
+  const band = k.band === "little" ? "3 to 5 years old: use one or two very short sentences and very simple words" : "6 to 12 years old: up to three short sentences with simple words";
+  const prompt = `You are Mochi, a friendly robot who helps a child practise ${lang}. The child is ${band}. Reply in ${lang}, and give a short English translation. Be warm, patient and encouraging. Never ask for or mention a name, address, school, phone number, photo or any personal details. Keep to everyday, child-friendly topics. If the child mentions anything frightening, unsafe, violent or sexual, do not discuss it; gently say they should talk to a grown-up they trust. Reply ONLY with JSON: {"zh":"the reply in the language","py":"romanisation","en":"English translation"}.\n\nThe child says: ${text}`;
+  try {
+    const d = await SAMPLE.json(prompt, {maxTokens: 300});
+    if (!d || !d.zh) throw new Error("empty");
+    kidsChat.push({who:"mochi", zh: d.zh, py: d.py || "", en: d.en || ""});
+    kidSpeak(d.zh, yue ? "c" : "m");
+  } catch(e){
+    kidsChat.push({who:"mochi", zh: "我听不清楚，再试一次吧。", py: "Wǒ tīng bu qīngchu, zài shì yí cì ba.", en: "I didn't quite catch that. Try again."});
+  } finally {
+    kidsBusy = false; renderKids();
+  }
+}
+function renderGrown(){
+  const k = kidsState();
+  $("kidsBody").innerHTML = `
+    <div class="card phrase" style="margin-top:12px">
+      <h2>Grown-up settings</h2>
+      <p class="sub">Mochi's chat sends the child's words to the AI service on your key. Turn it off if you'd rather not use it.</p>
+      <div class="btnrow"><button class="btn ${k.ai ? "primary" : ""}" id="kidsAiTog">${k.ai ? "Mochi chat: on (turn off)" : "Mochi chat: off (turn on)"}</button></div>
+      <div class="btnrow"><button class="btn ghost" id="kidsReset">Reset stars and progress</button></div>
+      <div class="btnrow"><button class="btn ghost" id="kidsMain">Back to the kids' corner</button></div>
+      <div class="btnrow"><button class="btn ghost" id="kidsLeave">Leave the kids' corner</button></div>
+      <div class="btnrow"><button class="btn ghost" id="kidsAdult">Open grown-up settings</button></div>
+    </div>`;
+  $("kidsAiTog").onclick = () => { k.ai = !k.ai; save(); renderGrown(); toast(k.ai ? "Mochi chat is on." : "Mochi chat is off."); };
+  $("kidsReset").onclick = () => { if (confirm("Reset all stars and words met for the children?")){ k.stars = 0; k.seen = {}; save(); renderGrown(); toast("Progress reset."); } };
+  $("kidsMain").onclick = renderKids;
+  $("kidsLeave").onclick = closeKids;
+  $("kidsAdult").onclick = () => { closeKids(); show("me"); };
+}
+
 function renderHome(){
   $("greet").textContent = greeting();
   renderLevel();
@@ -2648,6 +2896,7 @@ function renderHome(){
   if ($("openReader")) $("openReader").onclick = openReader;
   if ($("openLook")) $("openLook").onclick = openLook;
   if ($("openCanto")) $("openCanto").onclick = openCanto;
+  if ($("openKids")) $("openKids").onclick = openKids;
 
   if ($("bkExport")){
     $("bkExport").onclick = exportProgress;
@@ -4653,6 +4902,10 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 <div id="canto" class="rdr" hidden role="dialog" aria-label="Cantonese reading">
   <div class="rdr-top"><button class="btn ghost" id="cantoClose">Close</button><span class="rdr-title">Cantonese reading</span><span></span></div>
   <div id="cantoBody"></div>
+</div>
+<div id="kids" class="rdr" hidden role="dialog" aria-label="Kids corner">
+  <div class="rdr-top"><button class="btn ghost" id="kidsGrown">🔒 Grown-ups</button><span class="rdr-title">Kids corner</span><span></span></div>
+  <div id="kidsBody"></div>
 </div>
 </body>
 </html>
