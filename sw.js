@@ -1,4 +1,4 @@
-const CACHE = "yiyi-v26";
+const CACHE = "yiyi-v27";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./hanzi-writer.min.js", "./strokes.json"];
 
 self.addEventListener("install", e => {

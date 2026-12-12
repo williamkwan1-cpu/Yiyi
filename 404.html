@@ -1028,6 +1028,67 @@ nav.tabs button .ico{font-size:20px}
 .plan-ph>div{min-width:0;flex:1 1 150px}
 .sixmo .plan-row .btn{width:auto;margin-top:0;flex:0 0 auto;padding:10px 14px}
 .sixmo .plan-row .btn.primary{flex:1 1 100%}
+
+/* six-month plan: visual layer */
+.pr-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#1C7F56 0%,#15654A 55%,#0E4B38 100%);color:#fff;border-radius:22px;padding:18px;box-shadow:0 12px 30px rgba(14,75,56,.28)}
+.pr-hero::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(243,200,114,.25),transparent 70%);pointer-events:none}
+.pr-hero.pr-pop{animation:prPop .6s ease}
+.pr-ringwrap{position:relative;width:118px;height:118px;margin:0 auto}
+.pr-ring{width:100%;height:100%;transform:rotate(-90deg)}
+.pr-track{fill:none;stroke:rgba(255,255,255,.2);stroke-width:9}
+.pr-fill{fill:none;stroke:#F3C872;stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+.pr-live{animation:prPulse 1.6s ease-in-out infinite}
+.pr-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.pr-center b{font-size:22px;line-height:1}
+.pr-center span{font-size:11px;opacity:.85;margin-top:4px}
+.pr-meta{text-align:center;margin-top:12px}
+.pr-eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.pr-big{font-size:18px;font-weight:600;margin-top:4px}
+.pr-sub{font-size:14px;opacity:.9;margin-top:2px}
+.pr-dots{display:grid;grid-template-columns:repeat(13,1fr);gap:6px;margin-top:16px}
+.pr-dot{display:inline-block;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.22);width:100%}
+.pr-dot.met{background:#F3C872;box-shadow:0 0 0 2px rgba(243,200,114,.25)}
+.pr-dot.missed{background:rgba(255,255,255,.4)}
+.pr-dot.future{background:rgba(255,255,255,.12)}
+.pr-dot.now{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.pr-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;font-size:12px;margin-top:10px;opacity:.9}
+.pr-legend span{display:flex;align-items:center;gap:5px}
+.pr-legend .pr-dot{width:9px;display:inline-block}
+.pr-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 2px 10px rgba(60,40,10,.05)}
+.pr-timer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pr-clock{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:.02em}
+.pr-go{min-width:120px;margin:0}
+.pr-input{width:100%;max-width:200px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font:inherit;color:var(--ink);margin-top:6px}
+.pr-who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.pr-chip2{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--sink);color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer;transition:transform .15s,background .15s}
+.pr-chip2:active{transform:scale(.97)}
+.pr-chip2:hover{background:var(--seal-wash)}
+.pr-chip2 span{font-size:20px}
+.pr-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.pr-chips::-webkit-scrollbar{display:none}
+.pr-num{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;position:relative}
+.pr-num.on{background:var(--yue);color:#fff;border-color:transparent}
+.pr-num.cur::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:#F3C872;border:2px solid var(--card)}
+.pr-mission{border-top:4px solid var(--yue)}
+.pr-mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pr-mtitle{font-size:19px;font-weight:700;color:var(--ink);margin-top:2px}
+.pr-shuffle{width:auto;margin:0;padding:8px 12px;flex:0 0 auto}
+.pr-phrase{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;margin-top:8px;background:var(--paper);border-radius:14px;border:1px solid var(--hair)}
+.pr-ptext{min-width:0;flex:1}
+.pr-han{font-size:22px;white-space:nowrap}
+.pr-en{font-size:15px;color:var(--muted);margin-top:4px;transition:opacity .2s}
+.pr-en.hidden{opacity:0;user-select:none}
+.pr-pbtns{display:flex;gap:6px;flex:0 0 auto}
+.pr-icon{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px;cursor:pointer;transition:transform .15s}
+.pr-icon:active{transform:scale(.92)}
+.pr-foot{margin-top:12px;display:flex;align-items:center;min-height:44px}
+.pr-foot .btn{width:100%}
+.pr-done{color:var(--good);font-weight:600}
+.pr-check{display:flex;gap:12px;align-items:flex-start}
+.pr-ico{width:44px;height:44px;border-radius:14px;background:var(--warn-bg);display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 auto}
+@keyframes prPulse{0%,100%{transform:rotate(-90deg) scale(1)}50%{transform:rotate(-90deg) scale(1.03)}}
+@keyframes prPop{0%{transform:scale(.97)}50%{transform:scale(1.02)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.pr-live,.pr-hero.pr-pop{animation:none!important}.pr-fill{transition:none!important}}
 </style>
 </head>
 <body>
@@ -2432,11 +2493,24 @@ function planAddSpeak(who, mins){
   const p = planState();
   const m = Math.round(Number(mins));
   if (!m || m < 1){ toast("Enter how many minutes you spoke."); return; }
+  const wkNow = planWeekOf(p, today());
+  const before = p.speak.filter(e => planWeekOf(p, e.d) === wkNow).reduce((a, e) => a + e.m, 0);
   p.speak.push({d: today(), m, who});
+  const after = before + m;
+  if (before < PLAN_WEEK_MIN && after >= PLAN_WEEK_MIN) planCelebrated = Date.now();
   save(); renderPlan();
+  if (planCelebrated && Date.now() - planCelebrated < 1000) toast("Weekly target reached! 🎉");
   toast(who === "app" ? `Logged ${m} min of app practice.` : `Logged ${m} min with ${who === "wife" ? "your wife" : who === "family" ? "family" : "someone"}.`);
 }
 
+let planPick = -1, planShowAll = {}, planCelebrated = 0;
+function planRing(pct, big, small, live){
+  const r = 44, c = 2 * Math.PI * r, off = c * (1 - Math.min(1, pct / 100));
+  return `<svg class="pr-ring${live ? " pr-live" : ""}" viewBox="0 0 110 110" aria-hidden="true">
+      <circle cx="55" cy="55" r="${r}" class="pr-track"/>
+      <circle cx="55" cy="55" r="${r}" class="pr-fill" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>
+    <div class="pr-center"><b>${big}</b><span>${small}</span></div>`;
+}
 function renderPlan(){
   const box = $("planBox"); if (!box) return;
   const p = planState();
@@ -2450,58 +2524,94 @@ function renderPlan(){
   const monthTarget = PLAN_MONTH_WORDS[month - 1];
   const pct = (v, max) => Math.min(100, Math.round(100 * v / max));
   const running = p.run > 0;
-  const mission = MISSIONS[((wk % MISSIONS.length) + MISSIONS.length) % MISSIONS.length];
+  const curIdx = ((wk % MISSIONS.length) + MISSIONS.length) % MISSIONS.length;
+  const showIdx = planPick >= 0 ? planPick : curIdx;
+  const mission = MISSIONS[showIdx];
+  const isCurrent = showIdx === curIdx;
   const done = !!p.mdone[wk];
   const lastCheck = p.checks.length ? Math.max(...p.checks) : null;
   const checkDue = lastCheck === null || t - lastCheck >= 30;
   const elapsed = running ? Math.floor((Date.now() - p.run) / 1000) : 0;
   const fmt = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
+  // weekly minutes for the timeline
+  const weekMins = {};
+  p.speak.forEach(e => { const w = planWeekOf(p, e.d); weekMins[w] = (weekMins[w] || 0) + e.m; });
+  let dots = "";
+  for (let w = 0; w < 26; w++){
+    const cls = w > wk ? "future" : (weekMins[w] || 0) >= PLAN_WEEK_MIN ? "met" : w === wk ? "now" : "missed";
+    dots += `<span class="pr-dot ${cls}" title="Week ${w + 1}"></span>`;
+  }
+
   box.innerHTML = `
-    <h2>Your six months</h2>
-    <p class="sub">Targets are planning estimates. Aim for ${PLAN_WEEK_MIN} minutes and ${PLAN_WEEK_SESS} conversations with people each week.</p>
-    <div class="plan-stats">
-      <div class="plan-stat"><span class="sub">This week</span><b>${weekMin} / ${PLAN_WEEK_MIN} min</b>
-        <div class="plan-bar"><i style="width:${pct(weekMin, PLAN_WEEK_MIN)}%"></i></div></div>
-      <div class="plan-stat"><span class="sub">Talks with people</span><b>${weekPeople} / ${PLAN_WEEK_SESS}</b>
-        <div class="plan-bar"><i style="width:${pct(weekPeople, PLAN_WEEK_SESS)}%"></i></div></div>
-      <div class="plan-stat"><span class="sub">Month ${month} of 6</span><b>${words} / ${monthTarget} words</b>
-        <div class="plan-bar"><i style="width:${pct(words, monthTarget)}%"></i></div></div>
-      <div class="plan-stat"><span class="sub">Missions done</span><b>${Object.keys(p.mdone).length}</b>
-        <span class="sub">since you started</span></div>
+    <div class="pr-hero${planCelebrated && Date.now() - planCelebrated < 2500 ? " pr-pop" : ""}">
+      <div class="pr-ringwrap">${planRing(pct(weekMin, PLAN_WEEK_MIN), weekMin, "of " + PLAN_WEEK_MIN + " min", running)}</div>
+      <div class="pr-meta">
+        <div class="pr-eyebrow">Week ${Math.min(wk + 1, 26)} of 26 · Month ${month} of 6</div>
+        <div class="pr-big">${weekPeople} of ${PLAN_WEEK_SESS} talks with people</div>
+        <div class="pr-sub">${words} of ${monthTarget} words learned well this month</div>
+      </div>
+      <div class="pr-dots" aria-label="Weeks on track">${dots}</div>
+      <div class="pr-legend"><span><i class="pr-dot met"></i>Target met</span><span><i class="pr-dot missed"></i>Missed</span><span><i class="pr-dot now"></i>This week</span></div>
     </div>
 
     <h2>Speaking timer</h2>
-    <div class="plan-row">
-      <button class="btn ${running ? "" : "primary"}" id="planGo">${running ? "Stop" : "Start timer"}</button>
-      <span class="sub" id="planClock">${running ? fmt(elapsed) : "Not running"}</span>
+    <div class="pr-card">
+      <div class="pr-timer">
+        <span class="pr-clock" id="planClock">${running ? fmt(elapsed) : "00:00"}</span>
+        <button class="btn ${running ? "" : "primary"} pr-go" id="planGo">${running ? "■ Stop" : "▶ Start"}</button>
+      </div>
+      <p class="sub" style="margin:6px 0 10px">${running ? "Keep speaking Mandarin. Stop when you're done." : "Only talk Mandarin while the timer runs."}</p>
+      <label class="sub" for="planMin">Minutes (or type them in)</label>
+      <input type="number" id="planMin" min="1" max="600" inputmode="numeric" placeholder="e.g. 15" class="pr-input">
+      <div class="pr-who">
+        <button class="pr-chip2" data-who="wife"><span>💑</span>With wife</button>
+        <button class="pr-chip2" data-who="family"><span>👨‍👩‍👧</span>Family</button>
+        <button class="pr-chip2" data-who="other"><span>🙂</span>Someone else</button>
+        <button class="pr-chip2" data-who="app"><span>📱</span>App practice</button>
+      </div>
     </div>
-    <div class="plan-row">
-      <input type="number" id="planMin" min="1" max="600" inputmode="numeric" placeholder="min" aria-label="Minutes spoken">
-      <button class="btn ghost" data-who="wife">With wife</button>
-      <button class="btn ghost" data-who="family">Family</button>
-      <button class="btn ghost" data-who="other">Someone else</button>
-      <button class="btn ghost" data-who="app">App practice</button>
-    </div>
-    <p class="sub">Only talk Mandarin while the timer runs, then log it here.</p>
 
-    <h2>This week's home mission</h2>
-    <div class="plan-mission">
-      <div class="lk-title">Week ${wk + 1} · ${esc(mission.t)}</div>
-      <p class="sub" style="margin:4px 0 8px">${esc(mission.tip)}</p>
-      ${mission.p.map((ph, i) => `<div class="plan-ph">
-        <div><span class="han">${esc(ph.zh)}</span>
-        <div class="py">${esc(ph.py)}</div><div class="en">${esc(ph.en)}</div></div>
-        <button class="btn ghost" data-say="${i}" aria-label="Hear it">🔊</button></div>`).join("")}
-      <div class="btnrow" style="margin-top:10px">
-        ${done ? `<span class="sub">✓ Done this week</span>` : `<button class="btn primary" id="planDone">I used it with her</button>`}
+    <h2>Home missions</h2>
+    <div class="pr-chips" role="tablist" aria-label="Choose a mission">
+      ${MISSIONS.map((m, i) => `<button class="pr-num${i === showIdx ? " on" : ""}${i === curIdx ? " cur" : ""}" data-m="${i}" aria-label="Mission ${i + 1}: ${esc(m.t)}">${i + 1}</button>`).join("")}
+    </div>
+    <div class="pr-card pr-mission">
+      <div class="pr-mhead">
+        <div>
+          <div class="pr-eyebrow">${isCurrent ? "This week" : "Practice"} · Mission ${showIdx + 1}</div>
+          <div class="pr-mtitle">${esc(mission.t)}</div>
+        </div>
+        <button class="btn ghost pr-shuffle" id="planShuffle">🎲 Random</button>
+      </div>
+      <p class="sub" style="margin:4px 0 12px">${esc(mission.tip)}</p>
+      ${mission.p.map((ph, i) => {
+        const key = showIdx + ":" + i, open = !!planShowAll[key];
+        return `<div class="pr-phrase">
+          <div class="pr-ptext">
+            <div class="han pr-han">${esc(ph.zh)}</div>
+            <div class="py">${esc(ph.py)}</div>
+            <div class="pr-en${open ? "" : " hidden"}">${esc(ph.en)}</div>
+          </div>
+          <div class="pr-pbtns">
+            <button class="pr-icon" data-say="${i}" aria-label="Hear it">🔊</button>
+            <button class="pr-icon" data-flip="${i}" aria-label="${open ? "Hide" : "Show"} English">${open ? "🙈" : "👁"}</button>
+          </div></div>`;
+      }).join("")}
+      <div class="pr-foot">
+        ${!isCurrent ? `<span class="sub">Practice only. This week's mission is ${curIdx + 1}.</span>`
+          : done ? `<span class="pr-done">✓ Done this week</span>`
+          : `<button class="btn primary" id="planDone">I used it with her</button>`}
       </div>
     </div>
 
     <h2>Monthly check</h2>
-    <div class="plan-mission">
-      <p class="sub" style="margin:0 0 8px">${lastCheck === null ? "Record a three-minute chat with your wife, then compare it next month." : `Last recording: ${t - lastCheck === 0 ? "today" : (t - lastCheck) + " days ago"}.`}</p>
-      ${checkDue ? `<button class="btn primary" id="planCheck">I recorded a three-minute chat</button>` : `<span class="sub">Next check due in ${30 - (t - lastCheck)} days.</span>`}
+    <div class="pr-card pr-check">
+      <div class="pr-ico">🎙</div>
+      <div style="flex:1">
+        <p class="sub" style="margin:0 0 8px">${lastCheck === null ? "Record a three-minute chat with your wife, then compare it next month." : `Last recording: ${t - lastCheck === 0 ? "today" : (t - lastCheck) + " days ago"}.`}</p>
+        ${checkDue ? `<button class="btn primary" id="planCheck">I recorded a three-minute chat</button>` : `<span class="sub">Next check due in ${30 - (t - lastCheck)} days.</span>`}
+      </div>
     </div>`;
 
   const go = $("planGo");
@@ -2511,17 +2621,21 @@ function renderPlan(){
       p.run = 0; save(); clearInterval(planTick); planTick = null;
       renderPlan();
       $("planMin").value = mins;
+      toast(`Nice. ${mins} min. Choose who you spoke with.`);
     } else {
       p.run = Date.now(); save(); renderPlan();
     }
   };
   box.querySelectorAll("[data-who]").forEach(b => b.onclick = () => planAddSpeak(b.dataset.who, $("planMin").value));
   box.querySelectorAll("[data-say]").forEach(b => b.onclick = () => { try { stopSpeech(); speak(mission.p[+b.dataset.say].zh, "m"); } catch(e){} });
+  box.querySelectorAll("[data-flip]").forEach(b => b.onclick = () => { const k = showIdx + ":" + b.dataset.flip; planShowAll[k] = !planShowAll[k]; renderPlan(); });
+  box.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { planPick = +b.dataset.m; renderPlan(); });
+  $("planShuffle").onclick = () => { let r; do { r = Math.floor(Math.random() * MISSIONS.length); } while (r === showIdx && MISSIONS.length > 1); planPick = r; renderPlan(); };
   if ($("planDone")) $("planDone").onclick = () => { p.mdone[wk] = true; save(); renderPlan(); toast("Mission done. Well done."); };
   if ($("planCheck")) $("planCheck").onclick = () => { p.checks.push(t); save(); renderPlan(); toast("Check recorded."); };
 
   clearInterval(planTick); planTick = null;
-  if (running) planTick = setInterval(() => { const el = $("planClock"); if (el) el.textContent = fmt(Math.floor((Date.now() - p.run) / 1000)); else { clearInterval(planTick); } }, 1000);
+  if (running) planTick = setInterval(() => { const el = $("planClock"); if (el) el.textContent = fmt(Math.floor((Date.now() - p.run) / 1000)); else clearInterval(planTick); }, 1000);
 }
 let planTick = null;
 
