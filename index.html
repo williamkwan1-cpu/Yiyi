@@ -842,6 +842,12 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
+.rt.on{background:var(--seal-wash);border-radius:4px}
+.rdr-text rt{font-size:11px;color:var(--muted);font-family:var(--serif);letter-spacing:0}
+.phrBtn{width:100%;margin:6px 0 12px}
+.card.phrase{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:26px 18px;text-align:center}
+.card.phrase .big{font-size:40px;font-weight:600}
+.card.phrase .py{color:var(--muted);margin:6px 0 14px}
 .readerBtn{width:100%;margin-top:14px}
 .rdr{position:fixed;inset:0;z-index:60;background:var(--paper);overflow:auto;padding:0 16px 28px;-webkit-overflow-scrolling:touch}
 .rdr[hidden]{display:none}
@@ -1018,6 +1024,7 @@ nav.tabs button .ico{font-size:20px}
   <div id="revCards">
     <div class="row between"><span class="sub" id="c-left"></span></div>
     <div class="progress" aria-hidden="true"><i id="c-bar"></i></div>
+    <div id="phrBar"></div>
     <div id="cardArea"></div>
   </div>
   <div id="revDrills" hidden><div id="drillArea"></div></div>
@@ -1078,6 +1085,10 @@ nav.tabs button .ico{font-size:20px}
   <div id="keyBox"></div>
   <p class="sub" id="saveState"></p>
   <button class="btn ghost" id="redoOnb">Change my level and goals</button>
+  <h2>Your progress</h2>
+  <p class="sub">Your words, levels and settings live on this phone. Save a backup now and then, so you can restore them on a new phone or after clearing the browser. Your key is not included.</p>
+  <div class="btnrow"><button class="btn" id="bkExport">Save a backup</button><button class="btn ghost" id="bkImport">Restore from a backup</button></div>
+  <input type="file" id="bkFile" accept="application/json,.json" hidden>
   <p class="sub" style="margin-top:18px">Your key and your progress stay on this phone. Nothing leaves it except what you say to 依依, which goes to whichever service you picked.</p>
 </section>
 
@@ -1774,16 +1785,26 @@ function renderReaderInput(){
   };
   $("rdrBody").querySelectorAll(".rdr-rec").forEach(b => b.onclick = () => openText(S.reads[+b.dataset.r]));
 }
+const RDR_MODES = ["py", "jp", "off"], RDR_LABEL = {py: "Pinyin", jp: "Jyutping", off: "Hidden"};
+function rdrMode(){ return RDR_MODES.includes(S.settings.rdrMode) ? S.settings.rdrMode : "py"; }
+function tokHTML(k, si, ti){
+  if (k.p) return esc(k.t);
+  if (!k.w) return `<span class="rt" data-s="${si}" data-k="${ti}">${esc(k.t)}</span>`;
+  const mode = rdrMode(), lab = mode === "py" ? k.w.py : mode === "jp" ? (k.w.jp || "") : "";
+  const inner = mode === "off" || !lab ? esc(k.t) : `<ruby>${esc(k.t)}<rt>${esc(lab)}</rt></ruby>`;
+  return `<span class="rt hasw" data-s="${si}" data-k="${ti}">${inner}</span>`;
+}
 function renderReadText(text){
   const sents = readSentences(readTokens(text));
+  const mode = rdrMode();
   $("rdrBody").innerHTML = `
     <div class="rdr-bar">
       <button class="btn primary" id="rdrPlay">▶ Read aloud</button>
+      <button class="btn ghost" id="rdrMode">Show: ${RDR_LABEL[mode]}</button>
       <button class="btn ghost" id="rdrSave">Save all new words</button>
       <button class="btn ghost" id="rdrNew">New text</button>
     </div>
-    <div class="rdr-text">${sents.map((g, si) => `<p class="rdr-s" data-s="${si}">${g.map((k, ti) =>
-      k.p ? esc(k.t) : `<span class="rt${k.w ? " hasw" : ""}" data-s="${si}" data-k="${ti}">${esc(k.t)}</span>`).join("")}</p>`).join("")}</div>
+    <div class="rdr-text">${sents.map((g, si) => `<p class="rdr-s" data-s="${si}">${g.map((k, ti) => tokHTML(k, si, ti)).join("")}</p>`).join("")}</div>
     <div id="rdrPop" class="rdr-pop" hidden></div>`;
   const pop = $("rdrPop");
   $("rdrBody").querySelectorAll(".rt").forEach(el => el.onclick = () => {
@@ -1791,7 +1812,7 @@ function renderReadText(text){
     const w = k.w;
     pop.hidden = false;
     pop.innerHTML = w
-      ? `<div class="rdr-pop-h"><span class="han big">${esc(k.t)}</span> <span class="py">${esc(w.py)}</span></div>
+      ? `<div class="rdr-pop-h"><span class="han big">${esc(k.t)}</span> <span class="py">${esc(w.py)}</span>${w.jp ? ` <span class="jp">${esc(w.jp)}</span>` : ""}</div>
          <div class="gen">${esc(firstSense(w))}</div>
          <div class="btnrow"><button class="btn" data-hear>▶ Hear</button><button class="btn primary" data-add>${(S.srs[w.rank] || S.vocab[w.rank]) ? "Saved" : "Save word"}</button></div>`
       : `<div class="rdr-pop-h"><span class="han big">${esc(k.t)}</span></div>
@@ -1801,13 +1822,17 @@ function renderReadText(text){
     const add = pop.querySelector("[data-add]");
     if (add) add.onclick = () => { saveTaught(k.t); add.textContent = "Saved"; };
   });
-  const clearOn = () => document.querySelectorAll("#rdrBody .rdr-s.on").forEach(e => e.classList.remove("on"));
+  // Read one word at a time, so the word being said is the one highlighted.
+  const flat = [];
+  sents.forEach((g, si) => g.forEach((k, ti) => { if (!k.p) flat.push({si, ti, t: k.t}); }));
+  const clearOn = () => document.querySelectorAll("#rdrBody .rt.on").forEach(e => e.classList.remove("on"));
   const readFrom = i => {
-    if (!rdReading || i >= sents.length){ rdReading = false; clearOn(); $("rdrPlay").textContent = "▶ Read aloud"; return; }
     clearOn();
-    const p = document.querySelector(`#rdrBody .rdr-s[data-s="${i}"]`);
-    if (p){ p.classList.add("on"); p.scrollIntoView({block: "center", behavior: "smooth"}); }
-    speak(sents[i].map(k => k.t).join(""), "m", () => readFrom(i + 1));
+    if (!rdReading || i >= flat.length){ rdReading = false; $("rdrPlay").textContent = "▶ Read aloud"; return; }
+    const f = flat[i];
+    const el = document.querySelector(`#rdrBody .rt[data-s="${f.si}"][data-k="${f.ti}"]`);
+    if (el){ el.classList.add("on"); el.scrollIntoView({block: "nearest", behavior: "smooth"}); }
+    speak(f.t, "m", () => readFrom(i + 1));
   };
   $("rdrPlay").onclick = () => {
     if (rdReading){ rdReading = false; stopSpeech(); clearOn(); $("rdrPlay").textContent = "▶ Read aloud"; return; }
@@ -1815,30 +1840,95 @@ function renderReadText(text){
     rdReading = true; $("rdrPlay").textContent = "■ Stop";
     stopSpeech(); readFrom(0);
   };
+  $("rdrMode").onclick = () => {
+    S.settings.rdrMode = RDR_MODES[(RDR_MODES.indexOf(mode) + 1) % RDR_MODES.length];
+    save(); rdReading = false; stopSpeech(); renderReadText(text);
+  };
   $("rdrSave").onclick = () => { saveTaught(text); toast("New words saved"); };
   $("rdrNew").onclick = () => { rdReading = false; stopSpeech(); renderReaderInput(); };
+}
+
+function exportProgress(){
+  const data = JSON.stringify({app: "yiyi", version: 1, saved: new Date().toISOString(), progress: S}, null, 2);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], {type: "application/json"}));
+  a.download = `yiyi-progress-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Backup saved. Keep the file somewhere safe.");
+}
+async function importProgress(){
+  const f = $("bkFile").files && $("bkFile").files[0]; if (!f) return;
+  let d;
+  try { d = JSON.parse(await f.text()); } catch(e){ d = null; }
+  if (!d || d.app !== "yiyi" || !d.progress || typeof d.progress.srs !== "object"){
+    toast("That file isn't a 依依 backup."); return;
+  }
+  if (!confirm("Replace the progress on this phone with this backup?")) return;
+  S = Object.assign(structuredClone(DEFAULT), d.progress);
+  save();
+  toast("Progress restored");
+  setTimeout(() => location.reload(), 600);
+}
+
+// ---- Saved phrases come back for review: Again or Got it ----
+let phq = [];
+function phrasesDue(){ return Object.keys(S.phrases || {}).filter(z => (S.phrases[z].d || 0) <= today()); }
+function renderPhrBar(){
+  const n = phrasesDue().length;
+  $("phrBar").innerHTML = n ? `<button class="btn ghost phrBtn" id="phrStart">Review ${n} saved phrase${n > 1 ? "s" : ""}</button>` : "";
+  if ($("phrStart")) $("phrStart").onclick = () => { phq = phrasesDue(); if (phq.length) phraseCard(); };
+}
+function phraseCard(){
+  stopSpeech();
+  if (!phq.length){
+    $("cardArea").innerHTML = `<div class="done"><span class="han">好</span><h2>Phrases done</h2><p class="sub">They come back when they're due.</p><button class="btn ghost" id="phrBack" style="margin-top:10px">Back to cards</button></div>`;
+    $("phrBack").onclick = () => { renderPhrBar(); startSession(); };
+    $("c-left").textContent = "";
+    return;
+  }
+  const z = phq[0], p = S.phrases[z];
+  $("c-left").textContent = `${phq.length} phrase${phq.length > 1 ? "s" : ""} to go`;
+  $("cardArea").innerHTML = `<div class="card phrase">
+      <div class="han big">${esc(z)}</div>
+      <div class="py">${esc(p.py || "")}</div>
+      <div class="sub" id="phrEn" hidden>${esc(p.en || "")}</div>
+      <div class="btnrow" id="phrRow"><button class="btn ghost" id="phrHear">▶ Hear</button><button class="btn" id="phrShow">Show meaning</button></div>
+      <div class="btnrow" id="phrGrade" hidden><button class="btn ghost" id="phrAgain">Again</button><button class="btn primary" id="phrGood">Got it</button></div>
+    </div>`;
+  $("phrHear").onclick = () => { stopSpeech(); speak(z, "m"); };
+  $("phrShow").onclick = () => { $("phrEn").hidden = false; $("phrGrade").hidden = false; $("phrRow").hidden = true; };
+  const grade = again => {
+    p.i = again ? 1 : Math.max(2, Math.round((p.i || 1) * 2.5));
+    p.d = today() + p.i; save();
+    phq.shift(); phraseCard();
+  };
+  $("phrAgain").onclick = () => grade(true);
+  $("phrGood").onclick = () => grade(false);
 }
 
 // ---- Levels: from the number of words you have started ----
 const MILESTONES = [
   {n:1, zh:"种子", en:"Seed", at:0},
-  {n:2, zh:"萌芽", en:"Sprout", at:10},
-  {n:3, zh:"幼苗", en:"Seedling", at:25},
-  {n:4, zh:"小树", en:"Sapling", at:50},
-  {n:5, zh:"开花", en:"Blossom", at:90},
-  {n:6, zh:"结果", en:"Fruit", at:140},
-  {n:7, zh:"大树", en:"Tree", at:200},
-  {n:8, zh:"森林", en:"Forest", at:300},
-  {n:9, zh:"高山", en:"Mountain", at:450},
-  {n:10, zh:"凌云", en:"Cloud-high", at:650},
-  {n:11, zh:"巨龙", en:"Dragon", at:900},
-  {n:12, zh:"大师", en:"Master", at:1200}
+  {n:2, zh:"萌芽", en:"Sprout", at:5},
+  {n:3, zh:"幼苗", en:"Seedling", at:15},
+  {n:4, zh:"小树", en:"Sapling", at:30},
+  {n:5, zh:"开花", en:"Blossom", at:60},
+  {n:6, zh:"结果", en:"Fruit", at:100},
+  {n:7, zh:"大树", en:"Tree", at:160},
+  {n:8, zh:"森林", en:"Forest", at:250},
+  {n:9, zh:"高山", en:"Mountain", at:380},
+  {n:10, zh:"凌云", en:"Cloud-high", at:550},
+  {n:11, zh:"巨龙", en:"Dragon", at:800},
+  {n:12, zh:"大师", en:"Master", at:1100}
 ];
 function levelInfo(){
-  const n = Object.keys(S.srs).length;
+  // "Learned well": words whose review gap is at least 21 days.
+  const n = Object.values(S.srs).filter(c => c.i >= 21).length;
   let i = 0; MILESTONES.forEach((L, k) => { if (n >= L.at) i = k; });
-  const cur = MILESTONES[i], nxt = MILESTONES[i+1] || null;
-  const p = nxt ? Math.min(1, (n - cur.at) / (nxt.at - cur.at)) : 1;
+  const top = Math.max(i, (S.lvl || 1) - 1); // a level once reached is never lost
+  const cur = MILESTONES[top], nxt = MILESTONES[top + 1] || null;
+  const p = nxt ? (top === i ? Math.min(1, (n - cur.at) / (nxt.at - cur.at)) : 0) : 1;
   return {n, cur, nxt, p};
 }
 function renderLevel(){
@@ -1856,7 +1946,7 @@ function renderLevel(){
     </div>
     <div class="lvl-bar"><i style="width:${pct}%"></i></div>
     <div class="lvl-next">${L.nxt
-      ? `${L.nxt.at - L.n} more words started to reach Level ${L.nxt.n}, ${esc(L.nxt.zh)} ${esc(L.nxt.en)}`
+      ? `${L.nxt.at - L.n} more words learned well to reach Level ${L.nxt.n}, ${esc(L.nxt.zh)} ${esc(L.nxt.en)}`
       : "Top level reached. Keep going."}</div>
   </div>`;
 }
@@ -1865,6 +1955,11 @@ function renderHome(){
   $("greet").textContent = greeting();
   renderLevel();
   if ($("openReader")) $("openReader").onclick = openReader;
+  if ($("bkExport")){
+    $("bkExport").onclick = exportProgress;
+    $("bkImport").onclick = () => $("bkFile").click();
+    $("bkFile").onchange = importProgress;
+  }
   const secs = secsToday(), goal = (S.settings.goalMin||10) * 60;
   const pct = Math.min(1, goal ? secs/goal : 0);
   const st = streak();
@@ -3073,6 +3168,7 @@ document.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { revTab 
 let queue = [], qTotal = 0, cur = null, revealed = false, extraMode = false;
 function startSession(){
   if (!$("v-review").classList.contains("on")) return;
+  renderPhrBar();
   const due = dueList();
   let fresh = newList(extraMode ? 10 : newLeft());
   queue = due.concat(fresh); qTotal = queue.length; extraMode = false;
