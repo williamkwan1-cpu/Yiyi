@@ -842,6 +842,16 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
+.readerRow{margin-top:14px}
+.readerRow .btn{flex:1}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--seal);border-color:var(--seal);color:#fff}
+.lookVid{display:block;width:100%;max-height:60vh;border-radius:20px;background:#000;object-fit:cover;margin-top:8px}
+.look-text{margin-top:8px}
+.lookGist{margin-top:14px;padding:14px 16px}
+.lookGist h3{margin:0 0 8px;font-size:15px;font-family:var(--serif)}
+.gl{display:grid;grid-template-columns:84px 1fr;gap:10px;padding:6px 0;font-size:15px}
 .rt.on{background:var(--seal-wash);border-radius:4px}
 .rdr-text rt{font-size:11px;color:var(--muted);font-family:var(--serif);letter-spacing:0}
 .phrBtn{width:100%;margin:6px 0 12px}
@@ -978,7 +988,7 @@ nav.tabs button .ico{font-size:20px}
   </header>
 
   <div id="levelCard"></div>
-  <button class="btn primary readerBtn" id="openReader">📖 Read Chinese text</button>
+  <div class="btnrow readerRow"><button class="btn primary" id="openReader">📖 Read</button><button class="btn primary" id="openLook">📷 Look at something</button></div>
   <div id="bridgeCard"></div>
 
   <div class="todo" id="todoList"></div>
@@ -1907,6 +1917,169 @@ function phraseCard(){
   $("phrGood").onclick = () => grade(false);
 }
 
+// ---- Look: point the camera at Chinese, tap any word, understand it in the languages you choose ----
+let lookStream = null, lookData = null;
+function lookLangs(){
+  const L = S.settings.lookLangs || {en: true, man: true, yue: true};
+  return (L.en || L.man || L.yue) ? L : {en: true, man: true, yue: true};
+}
+function openLook(){
+  $("look").hidden = false;
+  document.body.style.overflow = "hidden";
+  $("lookClose").onclick = closeLook;
+  renderLookStart();
+}
+function closeLook(){
+  stopCam();
+  $("look").hidden = true;
+  document.body.style.overflow = "";
+  stopSpeech();
+}
+function stopCam(){
+  if (lookStream){ lookStream.getTracks().forEach(t => t.stop()); lookStream = null; }
+}
+function langChips(){
+  const L = lookLangs();
+  return `<div class="chips" id="lookChips" role="group" aria-label="Languages to show">
+    <button aria-pressed="${!!L.en}" data-lk="en">English</button>
+    <button aria-pressed="${!!L.man}" data-lk="man">Mandarin</button>
+    <button aria-pressed="${!!L.yue}" data-lk="yue">Cantonese</button></div>`;
+}
+function wireChips(){
+  document.querySelectorAll("#lookChips button").forEach(b => b.onclick = () => {
+    const L = lookLangs(), k = b.dataset.lk;
+    const next = Object.assign({}, L, {[k]: !L[k]});
+    if (!(next.en || next.man || next.yue)) { toast("Keep at least one language on"); return; }
+    S.settings.lookLangs = next; save();
+    b.setAttribute("aria-pressed", String(next[k]));
+    if (lookData) renderLookResult(); // refresh the open explanation
+  });
+}
+function renderLookStart(){
+  lookData = null;
+  $("lookBody").innerHTML = `
+    <h2>Look at something</h2>
+    <p class="sub">Point the camera at a sign, menu, label or page. Tap any word to understand it.</p>
+    ${langChips()}
+    <video id="lookVid" class="lookVid" playsinline muted hidden></video>
+    <canvas id="lookCv" hidden></canvas>
+    <div id="lookCam"></div>
+    <input type="file" id="lookFile" accept="image/*" capture="environment" hidden>
+    <div class="btnrow"><button class="btn primary" id="lookTake">📷 Take a photo</button><button class="btn ghost" id="lookPick">Choose a photo</button></div>
+    <div id="lookOut"></div>`;
+  wireChips();
+  $("lookPick").onclick = () => $("lookFile").click();
+  $("lookFile").onchange = async () => {
+    const f = $("lookFile").files && $("lookFile").files[0]; if (!f) return;
+    try { const img = await photoToJpeg(f); analyzeLook(img.dataUrl, img.b64); }
+    catch(e){ $("lookOut").innerHTML = `<div class="hw"><b>Couldn't open that photo</b></div>`; }
+  };
+  $("lookTake").onclick = startLookCam;
+}
+async function startLookCam(){
+  const v = $("lookVid");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $("lookFile").click(); return; // no live camera here: use the phone's camera app instead
+  }
+  try {
+    if (!lookStream) lookStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
+    v.srcObject = lookStream; v.hidden = false; await v.play();
+    $("lookTake").textContent = "📸 Capture";
+    $("lookTake").onclick = captureLook;
+  } catch(e){
+    $("lookFile").click();
+  }
+}
+function captureLook(){
+  const v = $("lookVid"), cv = $("lookCv");
+  const k = Math.min(1, 1024 / Math.max(v.videoWidth || 1, v.videoHeight || 1));
+  cv.width = Math.max(1, Math.round((v.videoWidth || 640) * k));
+  cv.height = Math.max(1, Math.round((v.videoHeight || 480) * k));
+  cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height);
+  const dataUrl = cv.toDataURL("image/jpeg", 0.85);
+  stopCam(); v.hidden = true;
+  analyzeLook(dataUrl, dataUrl.split(",")[1]);
+}
+const LOOK_PROMPT = `This photo may contain Chinese text: a sign, menu, label, page or chat. Read every Chinese line in reading order, and break it into words or short phrases for an adult learner who speaks Cantonese but cannot read Chinese.
+Reply with only JSON: {"text":"all the Chinese text, simplified, exactly as printed","words":[{"zh":"word or phrase exactly as in text","py":"pinyin with tone marks","jp":"Jyutping with tone numbers","yue":"Cantonese characters if they differ, otherwise empty","en":"short English meaning"}],"gist":{"en":"one sentence in English saying what this is and what it means","man":"the same in simplified Chinese","yue":"the same in Cantonese, traditional characters"}}
+If there is no Chinese, reply {"text":"","words":[],"gist":{}}.`;
+async function analyzeLook(dataUrl, b64){
+  $("lookBody").querySelector("#lookCam").innerHTML = "";
+  $("lookOut").innerHTML = `<img class="pshot" src="${dataUrl}" alt="Your photo"><p class="sub" style="margin-top:12px">Reading the text…</p>`;
+  try {
+    const d = await SAMPLE.json([{role:"user", content: LOOK_PROMPT}],
+      {modelTier:"quick", cache:false, maxTokens:1800, image:{mimeType:"image/jpeg", data:b64}});
+    const text = d && d.text ? String(d.text).trim() : "";
+    if (!text){
+      $("lookOut").innerHTML = `<img class="pshot" src="${dataUrl}" alt="Your photo"><div class="note">No Chinese text found. Try closer, with better light.</div>`;
+      return;
+    }
+    lookData = {text, words: Array.isArray(d.words) ? d.words : [], gist: d.gist || {}, img: dataUrl};
+    renderLookResult();
+  } catch(e){
+    $("lookOut").innerHTML = `<img class="pshot" src="${dataUrl}" alt="Your photo"><div class="hw"><b>Couldn't read the text</b>${esc(handleAIError(e))}</div>`;
+  }
+}
+// Shows what a tapped word means in each chosen language. Local list first, then the photo analysis.
+function wordRows(zh){
+  const L = lookLangs(), local = GLOSS.get(zh);
+  const ai = lookData.words.find(w => w.zh === zh) || null;
+  const py = local ? local.py : (ai && ai.py) || "";
+  const jp = local ? local.jp : (ai && ai.jp) || "";
+  const en = local ? firstSense(local) : (ai && ai.en) || "";
+  const yue = local && local.canto ? local.canto : (ai && ai.yue) || "";
+  const rows = [];
+  if (L.en) rows.push(`<div class="trow"><span class="tlab">English</span><span class="tmain"><span class="tbig en">${esc(en || "—")}</span></span>${en ? `<button class="tplay" data-sl="en" data-tx="${esc(en)}" aria-label="Hear English">▶</button>` : ""}</div>`);
+  if (L.man) rows.push(`<div class="trow"><span class="tlab">Mandarin</span><span class="tmain"><span class="tbig">${esc(zh)}</span><span class="tsub">${esc(py)}</span></span><button class="tplay" data-sl="m" data-tx="${esc(zh)}" aria-label="Hear Mandarin">▶</button></div>`);
+  if (L.yue) rows.push(`<div class="trow"><span class="tlab">Cantonese</span><span class="tmain"><span class="tbig">${esc(yue || zh)}</span><span class="tsub">${esc(jp)}</span></span><button class="tplay" data-sl="c" data-tx="${esc(yue || zh)}" aria-label="Hear Cantonese">▶</button></div>`);
+  return {rows: rows.join(""), known: !!(local || ai), local};
+}
+function renderLookResult(){
+  const {text, img} = lookData;
+  const sents = readTokens(text);
+  const gist = lookData.gist, L = lookLangs();
+  const gistRows = [
+    L.en && gist.en ? `<div class="gl"><span class="tlab">English</span><span>${esc(gist.en)}</span></div>` : "",
+    L.man && gist.man ? `<div class="gl"><span class="tlab">Mandarin</span><span class="han">${esc(gist.man)}</span></div>` : "",
+    L.yue && gist.yue ? `<div class="gl"><span class="tlab">Cantonese</span><span class="han">${esc(gist.yue)}</span></div>` : ""
+  ].join("");
+  $("lookOut").innerHTML = `
+    <img class="pshot" src="${img}" alt="Your photo">
+    ${gistRows ? `<div class="card lookGist"><h3>What it says</h3>${gistRows}</div>` : ""}
+    <p class="sub" style="margin-top:14px">Tap any word.</p>
+    <div class="rdr-text look-text">${sents.map(k => k.p ? esc(k.t) : `<span class="rt${k.w ? " hasw" : ""}" data-t="${esc(k.t)}">${esc(k.t)}</span>`).join("")}</div>
+    <div id="lookPop" class="rdr-pop" hidden></div>`;
+  $("lookOut").querySelectorAll(".rt").forEach(el => el.onclick = () => showLookPop(el.dataset.t));
+}
+function showLookPop(zh){
+  const pop = $("lookPop");
+  const {rows, known} = wordRows(zh);
+  pop.hidden = false;
+  if (known){
+    pop.innerHTML = `${rows}<div class="btnrow"><button class="btn" data-savew>Save word</button></div>`;
+    pop.querySelectorAll("[data-sl]").forEach(b => b.onclick = () => playLook(b));
+    const sv = pop.querySelector("[data-savew]");
+    sv.onclick = () => { saveTaught(zh); sv.textContent = "Saved"; };
+  } else {
+    pop.innerHTML = `<p class="sub">Getting the meaning…</p>`;
+    askTerm(zh).then(w => {
+      if (!w){ pop.innerHTML = `<p class="sub">Couldn't get the meaning. Try again.</p>`; return; }
+      lookData.words.push(w);
+      showLookPop(zh);
+    }).catch(() => { pop.innerHTML = `<p class="sub">Couldn't get the meaning. Check your connection and try again.</p>`; });
+  }
+}
+function playLook(b){
+  stopSpeech();
+  const t = b.dataset.tx;
+  if (b.dataset.sl === "en") speakEn(t); else speak(t, b.dataset.sl === "c" ? "c" : "m");
+}
+async function askTerm(zh){
+  const d = await SAMPLE.json([{role:"user", content: `The learner tapped this Chinese word from a photo: "${zh}" (context: "${lookData.text.slice(0, 120)}"). Reply with only JSON: {"zh":"${zh}","py":"pinyin with tone marks","jp":"Jyutping with tone numbers","yue":"Cantonese characters if they differ, otherwise empty","en":"short English meaning"}`}],
+    {modelTier:"quick", cache:false, maxTokens:300});
+  return d && d.en ? {zh, py: d.py || "", jp: d.jp || "", yue: d.yue || "", en: d.en} : null;
+}
+
 // ---- Levels: from the number of words you have started ----
 const MILESTONES = [
   {n:1, zh:"种子", en:"Seed", at:0},
@@ -1955,6 +2128,7 @@ function renderHome(){
   $("greet").textContent = greeting();
   renderLevel();
   if ($("openReader")) $("openReader").onclick = openReader;
+  if ($("openLook")) $("openLook").onclick = openLook;
   if ($("bkExport")){
     $("bkExport").onclick = exportProgress;
     $("bkImport").onclick = () => $("bkFile").click();
@@ -3713,6 +3887,10 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 <div id="reader" class="rdr" hidden role="dialog" aria-label="Reader">
   <div class="rdr-top"><button class="btn ghost" id="rdrClose">Close</button><span class="rdr-title">Reader</span><span></span></div>
   <div id="rdrBody"></div>
+</div>
+<div id="look" class="rdr" hidden role="dialog" aria-label="Look at something">
+  <div class="rdr-top"><button class="btn ghost" id="lookClose">Close</button><span class="rdr-title">Look</span><span></span></div>
+  <div id="lookBody"></div>
 </div>
 </body>
 </html>
