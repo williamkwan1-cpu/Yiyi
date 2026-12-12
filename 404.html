@@ -842,6 +842,24 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
+.readerBtn{width:100%;margin-top:14px}
+.rdr{position:fixed;inset:0;z-index:60;background:var(--paper);overflow:auto;padding:0 16px 28px;-webkit-overflow-scrolling:touch}
+.rdr[hidden]{display:none}
+.rdr-top{display:flex;justify-content:space-between;align-items:center;padding:14px 0 8px;position:sticky;top:0;background:var(--paper);z-index:2}
+.rdr-title{font-family:var(--serif);font-weight:600}
+.rdr-bar{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.rdr-bar .btn{flex:1 1 auto}
+.rdr-text{font-family:var(--han);font-size:22px;line-height:2.1;background:var(--card);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+.rdr-s{margin:0 0 .5em;border-radius:8px;transition:background .3s}
+.rdr-s.on{background:var(--seal-wash)}
+.rt{cursor:pointer;border-radius:4px}
+.rt.hasw{border-bottom:2px dotted var(--seal);padding-bottom:1px}
+.rt:active{background:var(--seal-wash)}
+.rdr-pop{position:sticky;bottom:0;margin-top:14px;background:var(--card);border-radius:18px;padding:14px;box-shadow:0 -10px 30px -12px rgba(60,40,20,.4)}
+.rdr-pop[hidden]{display:none}
+.rdr-pop-h .big{font-size:28px}
+.rdr-recent{display:grid;gap:8px}
+.rdr-rec{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-family:var(--han);font-size:16px;color:inherit;cursor:pointer}
 .saySlot{margin-top:12px}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .trow{display:grid;grid-template-columns:84px 1fr 44px;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--hair)}
@@ -954,6 +972,7 @@ nav.tabs button .ico{font-size:20px}
   </header>
 
   <div id="levelCard"></div>
+  <button class="btn primary readerBtn" id="openReader">📖 Read Chinese text</button>
   <div id="bridgeCard"></div>
 
   <div class="todo" id="todoList"></div>
@@ -1684,6 +1703,122 @@ function levelName(){ return (LEVELS.find(l => l.id === S.profile.level) || LEVE
 // ---------- home ----------
 function greeting(){ const h = new Date().getHours(); return h<12 ? "Good morning" : h<18 ? "Good afternoon" : "Good evening"; }
 function wordOfDay(){ const list = W.filter(w => w.canto); return list[today() % list.length]; }
+// ---- Reader: paste or photograph Chinese, tap any word, hear it, save it ----
+let rdReading = false;
+function readTokens(text){
+  const chars = [...text], out = []; let i = 0;
+  while (i < chars.length){
+    if (PUNCT.test(chars[i]) || /[a-zA-Z0-9]/.test(chars[i])){ out.push({t: chars[i], w: null, p: true}); i++; continue; }
+    let hit = null, len = 1;
+    for (let n = Math.min(4, chars.length - i); n >= 1; n--){
+      const w = GLOSS.get(chars.slice(i, i + n).join(""));
+      if (w){ hit = w; len = n; break; }
+    }
+    out.push({t: chars.slice(i, i + len).join(""), w: hit, p: false});
+    i += len;
+  }
+  return out;
+}
+// Groups tokens into sentences, ending at 。！？ so each can be read aloud in turn.
+function readSentences(tokens){
+  const groups = []; let cur = [];
+  tokens.forEach(k => { cur.push(k); if (k.p && /[。！？!?；]/.test(k.t)){ groups.push(cur); cur = []; } });
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+function openReader(){
+  $("rdrClose").onclick = closeReader;
+  $("reader").hidden = false;
+  document.body.style.overflow = "hidden";
+  renderReaderInput();
+}
+function closeReader(){
+  rdReading = false; stopSpeech();
+  $("reader").hidden = true;
+  document.body.style.overflow = "";
+}
+function openText(text){
+  const t = text.trim(); if (!t) return;
+  S.reads = [t, ...(S.reads || []).filter(x => x !== t)].slice(0, 5);
+  save();
+  renderReadText(t);
+}
+function renderReaderInput(){
+  const recent = S.reads || [];
+  $("rdrBody").innerHTML = `
+    <h2>Read Chinese text</h2>
+    <p class="sub">Paste a text, or photograph a page, sign or chat. Tap any word for its meaning and sound, read it aloud, and save the words you want.</p>
+    <textarea id="rdrIn" class="search tx" rows="5" placeholder="Paste Chinese text here" aria-label="Chinese text"></textarea>
+    <div class="btnrow"><button class="btn primary" id="rdrGo">Read this text</button><button class="btn" id="rdrCam">📷 From a photo</button></div>
+    <input type="file" id="rdrFile" accept="image/*" capture="environment" hidden>
+    <div id="rdrErr"></div>
+    ${recent.length ? `<h2 style="margin-top:24px">Recent</h2><div class="rdr-recent">${recent.map((t, i) =>
+      `<button class="rdr-rec" data-r="${i}">${esc(t.slice(0, 40))}${t.length > 40 ? "…" : ""}</button>`).join("")}</div>` : ""}`;
+  $("rdrGo").onclick = () => {
+    const t = $("rdrIn").value.trim();
+    if (!t){ $("rdrIn").focus(); return; }
+    openText(t);
+  };
+  $("rdrCam").onclick = () => $("rdrFile").click();
+  $("rdrFile").onchange = async () => {
+    const f = $("rdrFile").files && $("rdrFile").files[0]; if (!f) return;
+    $("rdrErr").innerHTML = `<p class="sub" style="margin-top:14px">Reading the photo…</p>`;
+    try {
+      const img = await photoToJpeg(f);
+      const d = await SAMPLE.json([{role:"user", content: `Copy out all the Chinese text in this photo exactly as printed, in simplified characters, line by line. Reply with only JSON: {"text":"the text"}. If there is no Chinese text, reply {"text":""}.`}],
+        {modelTier:"quick", cache:false, maxTokens:1200, image:{mimeType:"image/jpeg", data:img.b64}});
+      const t = d && d.text ? String(d.text).trim() : "";
+      if (!t){ $("rdrErr").innerHTML = `<div class="note">No Chinese text found in that photo.</div>`; return; }
+      openText(t);
+    } catch(e){ $("rdrErr").innerHTML = `<div class="hw"><b>Couldn't read the photo</b>${esc(handleAIError(e))}</div>`; }
+  };
+  $("rdrBody").querySelectorAll(".rdr-rec").forEach(b => b.onclick = () => openText(S.reads[+b.dataset.r]));
+}
+function renderReadText(text){
+  const sents = readSentences(readTokens(text));
+  $("rdrBody").innerHTML = `
+    <div class="rdr-bar">
+      <button class="btn primary" id="rdrPlay">▶ Read aloud</button>
+      <button class="btn ghost" id="rdrSave">Save all new words</button>
+      <button class="btn ghost" id="rdrNew">New text</button>
+    </div>
+    <div class="rdr-text">${sents.map((g, si) => `<p class="rdr-s" data-s="${si}">${g.map((k, ti) =>
+      k.p ? esc(k.t) : `<span class="rt${k.w ? " hasw" : ""}" data-s="${si}" data-k="${ti}">${esc(k.t)}</span>`).join("")}</p>`).join("")}</div>
+    <div id="rdrPop" class="rdr-pop" hidden></div>`;
+  const pop = $("rdrPop");
+  $("rdrBody").querySelectorAll(".rt").forEach(el => el.onclick = () => {
+    const k = sents[+el.dataset.s][+el.dataset.k];
+    const w = k.w;
+    pop.hidden = false;
+    pop.innerHTML = w
+      ? `<div class="rdr-pop-h"><span class="han big">${esc(k.t)}</span> <span class="py">${esc(w.py)}</span></div>
+         <div class="gen">${esc(firstSense(w))}</div>
+         <div class="btnrow"><button class="btn" data-hear>▶ Hear</button><button class="btn primary" data-add>${(S.srs[w.rank] || S.vocab[w.rank]) ? "Saved" : "Save word"}</button></div>`
+      : `<div class="rdr-pop-h"><span class="han big">${esc(k.t)}</span></div>
+         <div class="gen">Not in your 3,000 words yet.</div>
+         <div class="btnrow"><button class="btn" data-hear>▶ Hear</button></div>`;
+    pop.querySelector("[data-hear]").onclick = () => { stopSpeech(); speak(k.t, "m"); };
+    const add = pop.querySelector("[data-add]");
+    if (add) add.onclick = () => { saveTaught(k.t); add.textContent = "Saved"; };
+  });
+  const clearOn = () => document.querySelectorAll("#rdrBody .rdr-s.on").forEach(e => e.classList.remove("on"));
+  const readFrom = i => {
+    if (!rdReading || i >= sents.length){ rdReading = false; clearOn(); $("rdrPlay").textContent = "▶ Read aloud"; return; }
+    clearOn();
+    const p = document.querySelector(`#rdrBody .rdr-s[data-s="${i}"]`);
+    if (p){ p.classList.add("on"); p.scrollIntoView({block: "center", behavior: "smooth"}); }
+    speak(sents[i].map(k => k.t).join(""), "m", () => readFrom(i + 1));
+  };
+  $("rdrPlay").onclick = () => {
+    if (rdReading){ rdReading = false; stopSpeech(); clearOn(); $("rdrPlay").textContent = "▶ Read aloud"; return; }
+    if (!TTS.ok || !TTS.m){ toast("No Mandarin voice on this phone yet. See the note on Today."); return; }
+    rdReading = true; $("rdrPlay").textContent = "■ Stop";
+    stopSpeech(); readFrom(0);
+  };
+  $("rdrSave").onclick = () => { saveTaught(text); toast("New words saved"); };
+  $("rdrNew").onclick = () => { rdReading = false; stopSpeech(); renderReaderInput(); };
+}
+
 // ---- Levels: from the number of words you have started ----
 const MILESTONES = [
   {n:1, zh:"种子", en:"Seed", at:0},
@@ -1729,6 +1864,7 @@ function renderLevel(){
 function renderHome(){
   $("greet").textContent = greeting();
   renderLevel();
+  if ($("openReader")) $("openReader").onclick = openReader;
   const secs = secsToday(), goal = (S.settings.goalMin||10) * 60;
   const pct = Math.min(1, goal ? secs/goal : 0);
   const st = streak();
@@ -3478,5 +3614,9 @@ renderHome();
 
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 </script>
+<div id="reader" class="rdr" hidden role="dialog" aria-label="Reader">
+  <div class="rdr-top"><button class="btn ghost" id="rdrClose">Close</button><span class="rdr-title">Reader</span><span></span></div>
+  <div id="rdrBody"></div>
+</div>
 </body>
 </html>
