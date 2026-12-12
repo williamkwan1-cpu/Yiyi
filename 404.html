@@ -2975,7 +2975,7 @@ function lkAsk(){
     $("lkAgain").onclick = lkStart;
     return;
   }
-  const q = lkQ[lkI], opts = q.g.items;
+  const q = lkQ[lkI], opts = q.g.items.slice().sort(() => Math.random() - 0.5);
   out.innerHTML = `<div class="card phrase"><p class="sub">${lkI + 1} of ${lkQ.length}</p>
     <div class="lk-q">Which one means <b>${esc(q.it.en)}</b>?</div>
     <div class="lk-opts">${opts.map((o, i) => `<button class="btn ghost lk-opt" data-i="${i}"><span class="han lk-zh">${esc(o.zh)}</span></button>`).join("")}</div>
