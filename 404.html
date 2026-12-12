@@ -1207,7 +1207,7 @@ nav.tabs button .ico{font-size:20px}
     <button class="app" id="openReader"><span class="app-ico" style="--c:#8A5A2B" aria-hidden="true">📖</span><span class="app-lab">Read</span></button>
     <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
     <button class="app" id="openCanto"><span class="app-ico" style="--c:#B3342B" aria-hidden="true">🈶</span><span class="app-lab">Cantonese</span></button>
-    <button class="app" id="tileTones"><span class="app-ico" style="--c:#7B5EA7" aria-hidden="true">🎵</span><span class="app-lab">Tones</span></button>
+    <button class="app" id="tilePen"><span class="app-ico" style="--c:#5B6E8C" aria-hidden="true">✏️</span><span class="app-lab">Pen</span></button>
     <button class="app" id="tilePlan"><span class="app-ico" style="--c:#2E8B7A" aria-hidden="true">🗓</span><span class="app-lab">My plan</span></button>
     <button class="app" id="tileReview"><span class="app-ico" style="--c:#D08A2E" aria-hidden="true">🃏<i class="app-badge" id="badgeCards" hidden></i></span><span class="app-lab">Cards</span></button>
     <button class="app" id="tileWords"><span class="app-ico" style="--c:#5E7F3A" aria-hidden="true">📚</span><span class="app-lab">Words</span></button>
@@ -1396,9 +1396,16 @@ nav.tabs button .ico{font-size:20px}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Word details"><div class="panel" id="sheetPanel"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
+<div id="penScreen" class="rdr" hidden role="dialog" aria-label="Pen writing">
+  <div class="rdr-top"><button class="btn ghost" data-home>‹ Home</button><span class="rdr-title">Pen writing</span><span></span></div>
+  <div id="memBox" class="sixmo"></div>
+  <h2 style="margin-top:18px">Practise a character</h2>
+  <p class="sub">Tap a character to trace it one stroke at a time. Characters from words you've saved come first.</p>
+  <div id="penChars"></div>
+  <button class="btn" id="penPrint" style="margin-top:12px">Print a practice sheet</button>
+</div>
 <div id="practiceScreen" class="rdr" hidden role="dialog" aria-label="Practice">
   <div class="rdr-top"><button class="btn ghost" data-home>‹ Home</button><span class="rdr-title">Practice</span><span></span></div>
-  <div id="memBox" class="sixmo"></div>
   <div class="todo" id="todoList"></div>
   <div class="todayline" id="todayLine"></div>
   <div class="meter" aria-hidden="true"><i id="goalMeter"></i></div>
@@ -3059,12 +3066,34 @@ function renderGrown(){
   $("kidsAdult").onclick = () => { closeKids(); show("me"); };
 }
 
+function openPen(){
+  $("penScreen").hidden = false; document.body.style.overflow = "hidden";
+  renderMemBox();
+  $("penPrint").onclick = () => loadStrokes().then(printSheet).catch(() => toast("Couldn't load the stroke data. Check your connection."));
+  loadStrokes().then(renderPenChars).catch(() => { $("penChars").innerHTML = `<div class="note">Couldn't load the stroke data. Check your connection.</div>`; });
+  renderPenChars();
+}
+function renderPenChars(){
+  const box = $("penChars"); if (!box) return;
+  let chars = savedChars();
+  if (!chars.length && STROKES) chars = W.filter(w => w.s.length === 1 && STROKES[w.s]).slice(0, 30).map(w => w.s);
+  if (!chars.length){
+    box.innerHTML = `<div class="note">Save some words, or wait for the stroke data to load. Your characters will appear here.</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="targets" style="justify-content:flex-start">${chars.slice(0, 60).map(ch =>
+    `<span class="tgt xch" role="button" tabindex="0" data-ch="${esc(ch)}"><span class="han">${esc(ch)}</span></span>`).join("")}</div>`;
+  box.querySelectorAll(".xch").forEach(el => {
+    const go = () => loadStrokes().then(() => openPad(el.dataset.ch)).catch(() => toast("Couldn't load the stroke data. Check your connection."));
+    el.onclick = go;
+    el.onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+}
 function openPractice(){
   $("practiceScreen").hidden = false; document.body.style.overflow = "hidden";
-  renderMemBox();
 }
 function closeOverlays(){
-  for (const id of ["practiceScreen","planScreen","kids","canto","reader","look"]){ const el = $(id); if (el) el.hidden = true; }
+  for (const id of ["penScreen","practiceScreen","planScreen","kids","canto","reader","look"]){ const el = $(id); if (el) el.hidden = true; }
   document.body.style.overflow = ""; stopSpeech();
 }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-home]")){ closeOverlays(); show("home"); } });
@@ -3089,7 +3118,7 @@ function renderHome(){
     tilePractice: () => openPractice(),
     tileTalk: () => show("talk"),
     tileWrite: () => { talkMode = "write"; show("talk"); renderScenes(); },
-    tileTones: () => openPlan(true),
+    tilePen: () => openPen(),
     tilePlan: () => openPlan(false),
     tileReview: () => { revTab = "cards"; show("review"); },
     tileWords: () => show("words"),
@@ -3930,11 +3959,7 @@ function renderWrite(host){
     <div class="btnrow"><button class="btn" id="anyMic">🎙 Say it</button><button class="btn primary" id="anyGo">Show all three</button></div>
     <div id="anyOut"></div>
     <div id="lkBox"></div>
-    <h2 style="margin-top:30px">Practise writing characters</h2>
-    <p class="sub">Trace the characters from words you've saved, one stroke at a time. Or print a sheet to practise on paper.</p>
-    <div id="xChars"></div>
-    <button class="btn" id="xPrint" style="margin-top:12px">Print a practice sheet</button>
-    <div id="xPad"></div>`;
+`;
   const go = async () => {
     const en = $("wIn").value.trim();
     if (!en) { $("wIn").focus(); return; }
@@ -4081,19 +4106,6 @@ Reply with only JSON: {"english":"English word or phrase","mandarin":{"zh":"simp
     try { r.start(); } catch(e){ anyOut.innerHTML = `<p class="sub">Couldn't start listening. Try again.</p>`; }
   };
 
-  // ---- Practice: stroke order from saved words, or a printable sheet ----
-  $("xPrint").onclick = () => loadStrokes().then(printSheet).catch(e => toast("Couldn't load the stroke data. Check your connection."));
-  const xc = $("xChars"), chars = savedChars();
-  if (!chars.length) xc.innerHTML = `<div class="note">Save some words first. Their characters will appear here.</div>`;
-  else {
-    xc.innerHTML = `<div class="targets" style="justify-content:flex-start">${chars.slice(0,60).map(ch =>
-      `<span class="tgt xch" role="button" tabindex="0" data-ch="${esc(ch)}"><span class="han">${esc(ch)}</span></span>`).join("")}</div>`;
-    xc.querySelectorAll(".xch").forEach(el => {
-      const go = () => loadStrokes().then(() => openPad(el.dataset.ch)).catch(() => toast("Couldn't load the stroke data. Check your connection."));
-      el.onclick = go;
-      el.onkeydown = e => { if (e.key === "Enter") go(); };
-    });
-  }
 }
 
 // ---- Photo: a menu, sign or chat in, the useful words out ---------------
