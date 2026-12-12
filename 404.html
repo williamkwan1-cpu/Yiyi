@@ -1189,6 +1189,8 @@ nav.tabs button .ico{font-size:20px}
   <h2>Conversation</h2>
   <div class="field"><label for="set-voice">Her voice</label>
     <select id="set-voice"><option value="warm">Warm</option><option value="calm">Calm and slow</option><option value="bright">Bright</option></select></div>
+  <div class="field"><label for="set-char">Partner look</label>
+    <select id="set-char"><option value="yiyi">依依 (illustrated)</option><option value="mochi">Mochi (robot friend)</option></select></div>
   <div class="field"><label for="set-goal">Daily speaking goal</label>
     <select id="set-goal"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select></div>
   <div class="field"><label for="set-fix">Corrections</label>
@@ -3603,12 +3605,48 @@ function mouthOff(){
   clearInterval(mouthT); mouthT = null;
   const m = document.querySelector("#orb .mouth"); if (m) m.setAttribute("ry", "2.5");
 }
+// Partner look: the illustrated 依依 (default) or Mochi, a robot friend.
+// The original illustration is kept so the app can switch back.
+const AVATAR_HTML = $("orb") ? $("orb").innerHTML : "";
+const MOCHI_HTML = `<svg class="avatar" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <linearGradient id="mcBg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F3E9D2"/><stop offset="1" stop-color="#E2D2AE"/>
+            </linearGradient>
+          </defs>
+          <rect width="200" height="200" fill="url(#mcBg)"/>
+          <g class="body">
+            <path d="M46 214 C48 176 70 162 100 162 C130 162 152 176 154 214 Z" fill="#2E8B7A"/>
+            <path d="M72 150 Q100 166 128 150 L128 172 Q100 182 72 172 Z" fill="#23705F"/>
+          </g>
+          <g class="head">
+            <line x1="100" y1="46" x2="100" y2="30" stroke="#5B6B63" stroke-width="3" stroke-linecap="round"/>
+            <path d="M100 32 C84 14 108 2 124 10 C120 26 112 34 100 32 Z" fill="#4CAF6E"/>
+            <rect x="50" y="46" width="100" height="92" rx="38" fill="#FFFFFF" stroke="#CFC6B3" stroke-width="3"/>
+            <rect x="62" y="66" width="76" height="58" rx="20" fill="#E9F4F0"/>
+            <g class="eye eyeL"><ellipse cx="82" cy="86" rx="7" ry="8" fill="#1F2A2E"/><circle class="pupil" cx="84" cy="83" r="2.4" fill="#fff"/></g>
+            <g class="eye eyeR"><ellipse cx="118" cy="86" rx="7" ry="8" fill="#1F2A2E"/><circle class="pupil" cx="120" cy="83" r="2.4" fill="#fff"/></g>
+            <ellipse cx="72" cy="102" rx="7" ry="4" fill="#F08F86" opacity=".45"/>
+            <ellipse cx="128" cy="102" rx="7" ry="4" fill="#F08F86" opacity=".45"/>
+            <ellipse class="mouth" cx="100" cy="112" rx="7" ry="2.5" fill="#8E3A33"/>
+          </g>
+        </svg>`;
+function applyCharacter(){
+  const o = $("orb"); if (!o || !AVATAR_HTML) return;
+  const want = S.settings.char === "mochi" ? MOCHI_HTML : AVATAR_HTML;
+  if (o.dataset.look !== (want === MOCHI_HTML ? "mochi" : "yiyi")){
+    o.innerHTML = want;
+    o.dataset.look = want === MOCHI_HTML ? "mochi" : "yiyi";
+    o.setAttribute("aria-label", want === MOCHI_HTML ? "Mochi, your robot friend" : "依依, your conversation partner");
+  }
+}
 const ORB = st => {
   const o = $("orb"); if (!o) return;
   o.dataset.state = st;
   if (st === "speaking") mouthOn(); else mouthOff();
 };
 function setStatus(t){ $("callStatus").textContent = t; }
+applyCharacter();
 function levelNote(){
   const est = latestLevel();
   const base = {new:"He is a near beginner: use only the simplest HSK 1 words, one short sentence at a time.",
@@ -4352,6 +4390,7 @@ function renderMe(){
   }
   $("weeks").innerHTML = cells.join("");
   $("set-voice").value = S.settings.voice;
+  $("set-char").value = S.settings.char === "mochi" ? "mochi" : "yiyi";
   $("set-goal").value = String(S.settings.goalMin);
   $("set-hands").value = String(S.settings.hands ? 1 : 0);
   $("set-fix").value = S.settings.fixMode === "end" ? "end" : "now";
@@ -4366,6 +4405,7 @@ function renderMe(){
 for (const [id, key, cast] of [["set-fix","fixMode",String],["set-voice","voice",String],["set-goal","goalMin",Number],["set-hands","hands",Number],
   ["set-list","list",String],["set-new","newPerDay",Number],["set-auto","auto",String],["set-rate","rate",Number]])
   $(id).addEventListener("change", e => { S.settings[key] = cast(e.target.value); save(); });
+$("set-char").addEventListener("change", e => { S.settings.char = e.target.value; save(); applyCharacter(); });
 $("redoOnb").onclick = openOnboarding;
 
 
