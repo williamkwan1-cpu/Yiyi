@@ -1184,6 +1184,12 @@ nav.tabs button .ico{font-size:20px}
 .mem-card{display:flex;gap:12px;align-items:flex-start}
 .mem-ico{width:48px;height:48px;border-radius:16px;background:var(--seal-wash);display:flex;align-items:center;justify-content:center;font-size:24px;flex:0 0 auto}
 .mem-title{font-weight:700;font-size:17px;color:var(--ink)}
+
+/* pen shortcut on Practice */
+.pen-shortcut{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;margin:0 0 10px}
+.pen-shortcut b{display:block;font-size:16px}
+.pen-shortcut .sub{font-size:13px}
+.pen-ico{width:44px;height:44px;border-radius:14px;background:#5B6E8C;display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -1406,6 +1412,7 @@ nav.tabs button .ico{font-size:20px}
 </div>
 <div id="practiceScreen" class="rdr" hidden role="dialog" aria-label="Practice">
   <div class="rdr-top"><button class="btn ghost" data-home>‹ Home</button><span class="rdr-title">Practice</span><span></span></div>
+  <button class="pr-card pen-shortcut" id="penShortcut"><span class="pen-ico" aria-hidden="true">✏️</span><span><b>Pen writing</b><span class="sub">Trace characters stroke by stroke, or write from memory</span></span><span aria-hidden="true">›</span></button>
   <div class="todo" id="todoList"></div>
   <div class="todayline" id="todayLine"></div>
   <div class="meter" aria-hidden="true"><i id="goalMeter"></i></div>
@@ -3089,6 +3096,10 @@ function renderPenChars(){
     el.onkeydown = e => { if (e.key === "Enter") go(); };
   });
 }
+function wirePenShortcut(){
+  const b = $("penShortcut"); if (!b) return;
+  b.onclick = () => { $("practiceScreen").hidden = true; openPen(); };
+}
 function openPractice(){
   $("practiceScreen").hidden = false; document.body.style.overflow = "hidden";
 }
@@ -3114,6 +3125,7 @@ function renderHome(){
   if ($("openLook")) $("openLook").onclick = openLook;
   if ($("openCanto")) $("openCanto").onclick = openCanto;
   if ($("openKids")) $("openKids").onclick = openKids;
+  wirePenShortcut();
   const tileNav = {
     tilePractice: () => openPractice(),
     tileTalk: () => show("talk"),
