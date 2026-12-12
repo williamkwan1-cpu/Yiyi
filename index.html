@@ -1179,6 +1179,11 @@ nav.tabs button .ico{font-size:20px}
 #pad .pad-tools .btn{width:100%;margin:0;min-height:48px;padding:0 8px;font-size:15px}
 #pad .pad-tools .btn[hidden]{display:none}
 #pad .pad-modes .btn{margin:0}
+
+/* write from memory */
+.mem-card{display:flex;gap:12px;align-items:flex-start}
+.mem-ico{width:48px;height:48px;border-radius:16px;background:var(--seal-wash);display:flex;align-items:center;justify-content:center;font-size:24px;flex:0 0 auto}
+.mem-title{font-weight:700;font-size:17px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1393,6 +1398,7 @@ nav.tabs button .ico{font-size:20px}
 
 <div id="practiceScreen" class="rdr" hidden role="dialog" aria-label="Practice">
   <div class="rdr-top"><button class="btn ghost" data-home>‹ Home</button><span class="rdr-title">Practice</span><span></span></div>
+  <div id="memBox" class="sixmo"></div>
   <div class="todo" id="todoList"></div>
   <div class="todayline" id="todayLine"></div>
   <div class="meter" aria-hidden="true"><i id="goalMeter"></i></div>
@@ -3055,6 +3061,7 @@ function renderGrown(){
 
 function openPractice(){
   $("practiceScreen").hidden = false; document.body.style.overflow = "hidden";
+  renderMemBox();
 }
 function closeOverlays(){
   for (const id of ["practiceScreen","planScreen","kids","canto","reader","look"]){ const el = $(id); if (el) el.hidden = true; }
@@ -3475,6 +3482,7 @@ let padCh = "", padStrokes = [], padCur = null, padGuide = 0, padCv = null, padC
 const PAD_U = 1024;  // all stroke data is in this 1024 x 1024 space
 let padMode = "step", padStep = 0, padFails = 0, padPenSeen = false;
 function openPad(ch){
+  padMemory = null;
   padCh = ch; padStrokes = []; padCur = null; padGuide = 0; padStep = 0; padFails = 0; padPenSeen = false; padMode = "step";
   $("padClose").onclick = closePad;
   const e = STROKES && STROKES[ch];
@@ -3542,6 +3550,7 @@ function padSetMode(m){
 function padShowProgress(hint){
   const e = STROKES && STROKES[padCh], el = $("padResult");
   if (!e || !el) return;
+  if (padMemory){ return; }
   const total = e[0].length, n = padStrokes.length;
   const dots = Array.from({length: total}, (_, i) =>
     `<span class="dot ${i < n ? "ok" : i === n ? "now" : "todo"}">${i + 1}</span>`).join("");
@@ -3643,6 +3652,9 @@ function padJudge(st, med, i){
   const cover = exp => exp.filter(q => pts.some(p => dist(q, p) < 120)).length / exp.length;
   let best = -1, bestC = 0;
   med.forEach((m, j) => { const c = cover(m); if (c > bestC){ bestC = c; best = j; } });
+  // Neighbouring strokes can overlap; if the drawn stroke matches its own place well, keep that match.
+  const own = i < med.length ? cover(med[i]) : 0;
+  if (own >= 0.45 && own >= bestC - 0.1){ best = i; bestC = own; }
   if (best < 0 || bestC < 0.45) return {ok: false, hint: "That doesn't match this stroke. Look at the red dashed line and try again."};
   if (best !== i) return {ok: false, hint: `That's stroke ${best + 1}. Draw stroke ${i + 1} first.`};
   const m = med[i], first = m[0], last = m[m.length - 1];
@@ -3706,7 +3718,91 @@ function padCheck(){
     </div>`;
   if (right === med.length) toast("Character complete");
 }
-function closePad(){ $("pad").hidden = true; document.body.style.overflow = ""; padCur = null; stopSpeech(); }
+// ---- Write from memory: a meaning appears, you write the character with no guide ----
+let padMemory = null;
+function memState(){
+  if (!S.mem || typeof S.mem !== "object") S.mem = {};
+  if (!S.mem.ok || typeof S.mem.ok !== "object") S.mem.ok = {};
+  if (!S.mem.tries || typeof S.mem.tries !== "object") S.mem.tries = {};
+  return S.mem;
+}
+function memPickChar(){
+  const have = Object.keys(STROKES || {});
+  const saved = savedChars().filter(ch => STROKES && STROKES[ch]);
+  const pool = saved.length && Math.random() < 0.6 ? saved : have;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function renderMemBox(){
+  const box = $("memBox"); if (!box) return;
+  const m = memState();
+  const tried = Object.keys(m.tries).length, got = Object.keys(m.ok).filter(k => m.ok[k] > 0).length;
+  box.innerHTML = `<div class="pr-card mem-card">
+      <div class="mem-ico" aria-hidden="true">✍️</div>
+      <div style="flex:1">
+        <div class="mem-title">Write from memory</div>
+        <p class="sub" style="margin:2px 0 8px">A meaning appears. Write the character with no guide, then check it.</p>
+        <p class="sub" style="margin:0 0 10px">${tried ? `${tried} characters tried · ${got} remembered` : "Start your first one."}</p>
+        <button class="btn primary" id="memStart">Start</button>
+      </div></div>`;
+  $("memStart").onclick = () => loadStrokes().then(() => {
+    const ch = memPickChar();
+    if (ch) openMem(ch); else toast("Stroke data isn't loaded yet.");
+  }).catch(() => toast("Couldn't load the stroke data. Check your connection."));
+}
+function openMem(ch){
+  openPad(ch);
+  padMemory = ch;
+  padMode = "free"; // collect strokes freely; the check happens when asked
+  const w = GLOSS.get(ch);
+  padGuide = 2;
+  const head = document.querySelector("#padBody .pad-ch"); if (head) head.textContent = "？";
+  $("padSub").textContent = w ? `${firstSense(w)} · ${w.py}` : "";
+  document.querySelector("#padBody .pad-modes").hidden = true;
+  ["padGuideBtn","padShowOne","padWatch"].forEach(id => $(id).hidden = true);
+  $("padCheckAll").hidden = false; $("padCheckAll").textContent = "Check my writing";
+  $("padCheckAll").onclick = memCheck;
+  const hint = $("padUndo"); hint.insertAdjacentHTML("beforebegin", `<button class="btn ghost" id="memHint">Show hint</button><button class="btn ghost" id="memAnswer">Show answer</button>`);
+  $("memHint").onclick = () => { padGuide = 1; padRefreshGuide(); };
+  $("memAnswer").onclick = () => { padGuide = 1; padRefreshGuide(); padAnimate(0, STROKES[ch][1].length); memReveal(ch); };
+  padRefreshGuide();
+  $("padSub").textContent = w ? `${firstSense(w)} · ${w.py}` : "";
+  memMsg("Write the character from memory. Tap Check my writing when you're done.");
+}
+function memMsg(text){
+  const el = $("padResult"); if (!el) return;
+  el.innerHTML = `<div class="card padScore"><p class="sub" id="padMsg">${esc(text)}</p></div>`;
+}
+function memReveal(ch){
+  const head = document.querySelector("#padBody .pad-ch"); if (head) head.textContent = ch;
+}
+function memCheck(){
+  const ch = padMemory, e = STROKES && STROKES[ch];
+  if (!e || !padStrokes.length){ memMsg("Draw the character first, then check it."); return; }
+  const med = e[1], m = memState();
+  let verdict = null;
+  if (padStrokes.length !== med.length){
+    verdict = padStrokes.length < med.length
+      ? `You have ${padStrokes.length} of ${med.length} strokes. Keep going, or tap Show hint.`
+      : `That has ${padStrokes.length} strokes. This character has ${med.length}.`;
+  } else {
+    for (let i = 0; i < med.length; i++){
+      const r = padJudge(padStrokes[i], med, i);
+      if (!r.ok){ verdict = `Stroke ${i + 1}: ${r.hint}`; break; }
+    }
+  }
+  m.tries[ch] = (m.tries[ch] || 0) + 1;
+  if (!verdict){
+    m.ok[ch] = (m.ok[ch] || 0) + 1;
+    memReveal(ch);
+    memMsg(`Well remembered! All ${med.length} strokes in the right order.`);
+    toast("Well remembered!");
+  } else {
+    memMsg(verdict + " Try again, or tap Show answer.");
+  }
+  save();
+  if (!verdict) renderMemBox();
+}
+function closePad(){ $("pad").hidden = true; document.body.style.overflow = ""; padCur = null; padMemory = null; stopSpeech(); renderMemBox(); }
 // Printable sheet: each character's first cell is a faint guide, then four empty cells to trace.
 function printSheet(){
   const chars = savedChars().slice(0, 30);
