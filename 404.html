@@ -842,6 +842,9 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .fixcard{margin-top:16px;display:grid;gap:3px;cursor:default}
 .fixcard.ok{border-color:var(--good)}
 .xch{cursor:pointer}
+.cantoFront{font-size:56px;font-weight:600;line-height:1.3;margin:8px 0 14px}
+.cantoFront.sent{font-size:30px;line-height:1.6}
+.cantoCard #cantoBack{margin:6px 0 12px}
 .pad-head{display:flex;align-items:baseline;gap:12px;justify-content:center;margin:8px 0 4px}
 .pad-ch{font-size:34px;font-weight:600}
 .pad-sub{color:var(--muted);font-size:14px}
@@ -1008,6 +1011,7 @@ nav.tabs button .ico{font-size:20px}
 
   <div id="levelCard"></div>
   <div class="btnrow readerRow"><button class="btn primary" id="openReader">📖 Read</button><button class="btn primary" id="openLook">📷 Look at something</button></div>
+  <button class="btn ghost readerBtn" id="openCanto">🈶 Cantonese reading</button>
   <div id="bridgeCard"></div>
 
   <div class="todo" id="todoList"></div>
@@ -2184,6 +2188,119 @@ async function askTerm(zh){
   return d && d.en ? {zh, py: d.py || "", jp: d.jp || "", yue: d.yue || "", en: d.en} : null;
 }
 
+// ---- Cantonese reading: learn to read Cantonese through the sounds you already know ----
+// Cantonese-only characters: the ones that appear in written Cantonese but not in Mandarin.
+const CANTO_CHARS = [
+  {zh:"嘅", jp:"ge3", en:"possessive, like 's", ex:"我嘅 (my)"},
+  {zh:"咗", jp:"zo2", en:"completed action", ex:"食咗 (ate)"},
+  {zh:"唔", jp:"m4", en:"not", ex:"唔該 (thank you)"},
+  {zh:"佢", jp:"keoi5", en:"he / she / it", ex:"佢哋 (they)"},
+  {zh:"哋", jp:"dei6", en:"plural marker", ex:"我哋 (we)"},
+  {zh:"喺", jp:"hai2", en:"at, in, on", ex:"喺度 (here)"},
+  {zh:"嘢", jp:"je5", en:"thing", ex:"食嘢 (food)"},
+  {zh:"咩", jp:"me1", en:"what", ex:"咩嘢 (what thing)"},
+  {zh:"嗰", jp:"go2", en:"that", ex:"嗰個 (that one)"},
+  {zh:"啲", jp:"di1", en:"some, plural", ex:"好多啲 (lots)"},
+  {zh:"冇", jp:"mou5", en:"don't have, no", ex:"有冇 (have or not)"},
+  {zh:"嚟", jp:"lai4", en:"come", ex:"嚟到 (arrive)"},
+  {zh:"㗎", jp:"ga3", en:"sentence particle", ex:"係㗎 (yes, it is)"},
+  {zh:"啱", jp:"ngaam1", en:"right, suits", ex:"啱 (correct)"},
+  {zh:"攰", jp:"gui6", en:"tired", ex:"好攰 (very tired)"},
+  {zh:"咁", jp:"gam3", en:"so, like this", ex:"咁樣 (like this)"},
+  {zh:"乜", jp:"mat1", en:"what", ex:"乜嘢 (what thing)"},
+  {zh:"揾", jp:"wan2", en:"look for", ex:"揾嘢 (look for something)"},
+  {zh:"哂", jp:"saai3", en:"all, very", ex:"唔該哂 (thanks a lot)"}
+];
+// Short everyday sentences, read first in Cantonese, then checked.
+const CANTO_SENTS = [
+  {zh:"你食咗飯未？", jp:"nei5 sik6 zo2 faan6 mei6?", en:"Have you eaten yet?"},
+  {zh:"我唔知道。", jp:"ngo5 m4 zi1 dou6.", en:"I don't know."},
+  {zh:"呢個好食。", jp:"ni1 go3 hou2 sik6.", en:"This one is tasty."},
+  {zh:"我哋去食飯啦。", jp:"ngo5 dei6 heoi3 sik6 faan6 laa1.", en:"Let's go and eat."},
+  {zh:"佢今日唔返工。", jp:"keoi5 gam1 jat6 m4 faan1 gung1.", en:"He / she isn't working today."},
+  {zh:"你而家喺邊度？", jp:"nei5 ji4 gaa1 hai2 bin1 dou6?", en:"Where are you now?"},
+  {zh:"我好掛住你。", jp:"ngo5 hou2 gwaa3 zyu6 nei5.", en:"I miss you."},
+  {zh:"食飽未？", jp:"sik6 baau2 mei6?", en:"Have you had enough to eat?"},
+  {zh:"唔該晒。", jp:"m4 goi1 saai3.", en:"Thank you very much."},
+  {zh:"早晨，你好嗎？", jp:"zou2 san4, nei5 hou2 maa3?", en:"Good morning, how are you?"}
+];
+// Words from the list that have a Cantonese written form (for example 嘅 for 的).
+function cantoWordItems(){
+  return W.filter(w => w.canto).map(w => {
+    const m = w.canto.match(/^([\u3400-\u9fff…]+)\s*(.*)$/);
+    return m ? {k: "w" + w.rank, front: m[1], note: m[2] || "", mand: w.s, py: w.py, trad: w.t, en: firstSense(w)} : null;
+  }).filter(Boolean);
+}
+let cantoTab = "chars", cantoQueue = [], cantoOpen = false, cantoLists = null;
+function cantoAll(){
+  if (!cantoLists) cantoLists = {
+    chars: CANTO_CHARS.map((c, i) => ({k: "c" + i, front: c.zh, jp: c.jp, en: c.en, ex: c.ex})),
+    words: cantoWordItems(),
+    read: CANTO_SENTS.map((c, i) => ({k: "s" + i, front: c.zh, jp: c.jp, en: c.en, sent: true}))
+  };
+  return cantoLists;
+}
+const CANTO_TABS = [["chars", "Characters"], ["words", "Words"], ["read", "Sentences"]];
+function openCanto(){
+  $("canto").hidden = false; document.body.style.overflow = "hidden";
+  $("cantoClose").onclick = closeCanto;
+  cantoTab = "chars"; renderCanto();
+}
+function closeCanto(){ $("canto").hidden = true; document.body.style.overflow = ""; stopSpeech(); }
+function cantoDueList(list){
+  const cr = S.cr || {};
+  return list.filter(it => (cr[it.k] && cr[it.k].d || 0) <= today());
+}
+function renderCanto(){
+  const all = cantoAll(), list = all[cantoTab];
+  const due = cantoDueList(list), cr = S.cr || {};
+  const learned = list.filter(it => cr[it.k]).length;
+  $("cantoBody").innerHTML = `
+    <div class="segbar" role="tablist" id="cantoTabs">${CANTO_TABS.map(([k, l]) =>
+      `<button role="tab" data-ct="${k}" aria-selected="${k === cantoTab}">${l}</button>`).join("")}</div>
+    <p class="sub" style="margin-top:12px">${learned} of ${list.length} started · ${due.length} due today</p>
+    <div id="cantoStage"></div>`;
+  document.querySelectorAll("#cantoTabs button").forEach(b => b.onclick = () => { cantoTab = b.dataset.ct; renderCanto(); });
+  cantoQueue = due.slice(0, 20);
+  if (!cantoQueue.length){
+    const fresh = list.filter(it => !cr[it.k]).slice(0, 8);
+    $("cantoStage").innerHTML = `<div class="card phrase"><h2>All done for today</h2>
+      <p class="sub">Reviews come back when they're due.</p>
+      ${fresh.length ? `<button class="btn primary" id="cantoNew" style="margin-top:10px">Start 8 new</button>` : ""}</div>`;
+    if (fresh.length) $("cantoNew").onclick = () => { cantoQueue = fresh; cantoCard(); };
+    return;
+  }
+  cantoCard();
+}
+function cantoCard(){
+  stopSpeech();
+  if (!cantoQueue.length){ renderCanto(); return; }
+  const it = cantoQueue[0];
+  let back = "";
+  if (it.sent) back = `<div class="gen">${esc(it.jp)}</div><div class="sub">${esc(it.en)}</div>`;
+  else if (it.jp) back = `<div class="gen">${esc(it.jp)}</div><div class="sub">${esc(it.en)}</div><div class="sub">e.g. ${esc(it.ex)}</div>`;
+  else back = `<div class="sub">${it.note ? esc(it.note) + " · " : ""}English: ${esc(it.en)}</div>
+    <div class="sub">Mandarin: <span class="han">${esc(it.mand)}</span> ${esc(it.py)}${it.trad && it.trad !== it.mand ? ` · traditional ${esc(it.trad)}` : ""}</div>`;
+  $("cantoStage").innerHTML = `<div class="card phrase cantoCard">
+      <div class="han cantoFront ${it.sent ? "sent" : ""}">${esc(it.front)}</div>
+      <div id="cantoBack" hidden>${back}</div>
+      <div class="btnrow" id="cantoRow"><button class="btn ghost" id="cantoHear">▶ Hear in Cantonese</button><button class="btn" id="cantoShow">Show</button></div>
+      <div class="btnrow" id="cantoGrade" hidden><button class="btn ghost" id="cantoAgain">Again</button><button class="btn primary" id="cantoGot">Got it</button></div>
+      <p class="sub" style="margin-top:10px">${cantoQueue.length} to go</p>
+    </div>`;
+  $("cantoHear").onclick = () => speak(it.front, "c");
+  $("cantoShow").onclick = () => { $("cantoBack").hidden = false; $("cantoGrade").hidden = false; $("cantoRow").hidden = true; };
+  const grade = again => {
+    S.cr = S.cr || {};
+    const c = S.cr[it.k] || {i: 0};
+    c.i = again ? 1 : Math.max(2, Math.round((c.i || 1) * 2.5));
+    c.d = today() + c.i; S.cr[it.k] = c; save();
+    cantoQueue.shift(); cantoCard();
+  };
+  $("cantoAgain").onclick = () => grade(true);
+  $("cantoGot").onclick = () => grade(false);
+}
+
 // ---- Levels: from the number of words you have started ----
 const MILESTONES = [
   {n:1, zh:"种子", en:"Seed", at:0},
@@ -2233,6 +2350,7 @@ function renderHome(){
   renderLevel();
   if ($("openReader")) $("openReader").onclick = openReader;
   if ($("openLook")) $("openLook").onclick = openLook;
+  if ($("openCanto")) $("openCanto").onclick = openCanto;
 
   if ($("bkExport")){
     $("bkExport").onclick = exportProgress;
@@ -4124,6 +4242,10 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 <div id="pad" class="rdr" hidden role="dialog" aria-label="Writing practice">
   <div class="rdr-top"><button class="btn ghost" id="padClose">Close</button><span class="rdr-title">Write</span><span></span></div>
   <div id="padBody"></div>
+</div>
+<div id="canto" class="rdr" hidden role="dialog" aria-label="Cantonese reading">
+  <div class="rdr-top"><button class="btn ghost" id="cantoClose">Close</button><span class="rdr-title">Cantonese reading</span><span></span></div>
+  <div id="cantoBody"></div>
 </div>
 </body>
 </html>
