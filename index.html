@@ -1136,6 +1136,15 @@ nav.tabs button .ico{font-size:20px}
 .kid-input .btn{width:auto;flex:0 0 auto;min-height:48px;margin:0}
 .kid-note{font-size:13px;color:var(--muted);margin-top:10px}
 @media (prefers-reduced-motion: reduce){.kid-card{transition:none}}
+
+/* icon tiles: the Today screen's section menu */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;padding:10px 6px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(60,40,10,.05);transition:transform .15s,background .15s}
+.tile:hover{background:var(--seal-wash)}
+.tile:active{transform:scale(.96)}
+.tile .ti{font-size:28px;line-height:1}
+.today-block{margin-top:18px}
+.today-block h2{margin:0 0 4px;font-size:17px}
 </style>
 </head>
 <body>
@@ -1151,22 +1160,32 @@ nav.tabs button .ico{font-size:20px}
   </header>
 
   <div id="levelCard"></div>
-  <div id="planBox" class="sixmo"></div>
-  <div id="toneBox" class="sixmo"></div>
-  <div class="btnrow readerRow"><button class="btn primary" id="openReader">📖 Read</button><button class="btn primary" id="openLook">📷 Look at something</button></div>
-  <button class="btn ghost readerBtn" id="openCanto">🈶 Cantonese reading</button>
-  <button class="btn ghost readerBtn" id="openKids">🧒 Kids corner</button>
-  <div id="bridgeCard"></div>
 
-  <div class="todo" id="todoList"></div>
+  <nav class="tiles" aria-label="Sections">
+    <button class="tile" id="tileTalk"><span class="ti" aria-hidden="true">🗣</span><span>Talk</span></button>
+    <button class="tile" id="tileWrite"><span class="ti" aria-hidden="true">✍️</span><span>Write</span></button>
+    <button class="tile" id="openReader"><span class="ti" aria-hidden="true">📖</span><span>Read</span></button>
+    <button class="tile" id="openLook"><span class="ti" aria-hidden="true">📷</span><span>Look</span></button>
+    <button class="tile" id="openCanto"><span class="ti" aria-hidden="true">🈶</span><span>Cantonese</span></button>
+    <button class="tile" id="tileTones"><span class="ti" aria-hidden="true">🎵</span><span>Tones</span></button>
+    <button class="tile" id="tilePlan"><span class="ti" aria-hidden="true">🗓</span><span>My plan</span></button>
+    <button class="tile" id="tileReview"><span class="ti" aria-hidden="true">🃏</span><span>Cards</span></button>
+    <button class="tile" id="tileWords"><span class="ti" aria-hidden="true">📚</span><span>Words</span></button>
+    <button class="tile" id="tilePath"><span class="ti" aria-hidden="true">🛤</span><span>Path</span></button>
+    <button class="tile" id="openKids"><span class="ti" aria-hidden="true">🧒</span><span>Kids</span></button>
+    <button class="tile" id="tileMe"><span class="ti" aria-hidden="true">⚙️</span><span>Settings</span></button>
+  </nav>
 
-  <div class="todayline" id="todayLine"></div>
-  <div class="meter" aria-hidden="true"><i id="goalMeter"></i></div>
-
-  <div id="checkCard"></div>
-  <div id="tutorCard"></div>
-  <p class="sub center" id="callHint"></p>
-  <div id="resume"></div>
+  <section class="today-block" aria-label="Today's practice">
+    <h2>Today's practice</h2>
+    <div class="todo" id="todoList"></div>
+    <div class="todayline" id="todayLine"></div>
+    <div class="meter" aria-hidden="true"><i id="goalMeter"></i></div>
+    <div id="checkCard"></div>
+    <div id="tutorCard"></div>
+    <p class="sub center" id="callHint"></p>
+    <div id="resume"></div>
+  </section>
   <div id="pathNudge"></div>
   <div id="lastReport"></div>
 </section>
@@ -1209,6 +1228,7 @@ nav.tabs button .ico{font-size:20px}
 
 <section class="view" id="v-words" aria-label="Words">
   <header class="hero"><h1>Words</h1></header>
+  <div id="bridgeCard"></div>
   <input class="search" id="q" type="search" placeholder="Search pinyin, English, jyutping or 字" autocomplete="off">
   <div class="chiprow" id="wordFilters">
     <button class="chip on" data-f="all">All 3,000</button>
@@ -2994,6 +3014,14 @@ function renderGrown(){
   $("kidsAdult").onclick = () => { closeKids(); show("me"); };
 }
 
+function openPlan(scrollToTones){
+  $("planScreen").hidden = false; document.body.style.overflow = "hidden";
+  $("planClose").onclick = closePlan;
+  renderPlan(); renderTones();
+  if (scrollToTones) $("toneBox").scrollIntoView({block: "start"});
+  else $("planScreen").scrollTop = 0;
+}
+function closePlan(){ $("planScreen").hidden = true; document.body.style.overflow = ""; stopSpeech(); }
 function renderHome(){
   $("greet").textContent = greeting();
   renderLevel();
@@ -3003,6 +3031,17 @@ function renderHome(){
   if ($("openLook")) $("openLook").onclick = openLook;
   if ($("openCanto")) $("openCanto").onclick = openCanto;
   if ($("openKids")) $("openKids").onclick = openKids;
+  const tileNav = {
+    tileTalk: () => show("talk"),
+    tileWrite: () => { talkMode = "write"; show("talk"); renderScenes(); },
+    tileTones: () => openPlan(true),
+    tilePlan: () => openPlan(false),
+    tileReview: () => { revTab = "cards"; show("review"); },
+    tileWords: () => show("words"),
+    tilePath: () => show("path"),
+    tileMe: () => show("me")
+  };
+  for (const [id, fn] of Object.entries(tileNav)) { const el = $(id); if (el) el.onclick = fn; }
 
   if ($("bkExport")){
     $("bkExport").onclick = exportProgress;
@@ -5008,6 +5047,11 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 <div id="canto" class="rdr" hidden role="dialog" aria-label="Cantonese reading">
   <div class="rdr-top"><button class="btn ghost" id="cantoClose">Close</button><span class="rdr-title">Cantonese reading</span><span></span></div>
   <div id="cantoBody"></div>
+</div>
+<div id="planScreen" class="rdr" hidden role="dialog" aria-label="My plan">
+  <div class="rdr-top"><button class="btn ghost" id="planClose">Close</button><span class="rdr-title">My plan</span><span></span></div>
+  <div id="planBox" class="sixmo"></div>
+  <div id="toneBox" class="sixmo"></div>
 </div>
 <div id="kids" class="rdr" hidden role="dialog" aria-label="Kids corner">
   <div class="rdr-top"><button class="btn ghost" id="kidsGrown">🔒 Grown-ups</button><span class="rdr-title">Kids corner</span><span></span></div>
