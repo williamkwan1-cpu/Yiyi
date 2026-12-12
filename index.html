@@ -1166,6 +1166,19 @@ nav.tabs button .ico{font-size:20px}
 #levelCard .lvl-hero{padding:12px 16px;border-radius:20px}
 #levelCard .lvl-ring,#levelCard .lvl-en,#levelCard .lvl-next{display:none}
 #levelCard .lvl-bar{margin-top:10px}
+
+/* step-by-step writing */
+.pad-modes{display:flex;gap:8px;margin:10px 0 4px}
+.pad-modes .btn{flex:1 1 0;min-height:48px}
+.dot.now{outline:2px solid var(--seal);outline-offset:2px}
+#padMsg{font-size:16px;color:var(--ink)}
+
+/* pen pad layout */
+#pad .rdr-top .btn{width:auto;flex:0 0 auto;margin:0;min-height:44px;padding:0 14px}
+#pad .pad-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#pad .pad-tools .btn{width:100%;margin:0;min-height:48px;padding:0 8px;font-size:15px}
+#pad .pad-tools .btn[hidden]{display:none}
+#pad .pad-modes .btn{margin:0}
 </style>
 </head>
 <body>
@@ -3460,15 +3473,16 @@ function savedChars(){
 // ---- Pen practice pad: write the character with the S Pen or a finger, get each stroke checked ----
 let padCh = "", padStrokes = [], padCur = null, padGuide = 0, padCv = null, padCtx = null;
 const PAD_U = 1024;  // all stroke data is in this 1024 x 1024 space
+let padMode = "step", padStep = 0, padFails = 0, padPenSeen = false;
 function openPad(ch){
-  padCh = ch; padStrokes = []; padCur = null; padGuide = 0;
+  padCh = ch; padStrokes = []; padCur = null; padGuide = 0; padStep = 0; padFails = 0; padPenSeen = false; padMode = "step";
   $("padClose").onclick = closePad;
   const e = STROKES && STROKES[ch];
-  const pen = e ? e[0].length : 0;
-  const o = $("pad");
-  o.hidden = false; document.body.style.overflow = "hidden";
+  const total = e ? e[0].length : 0;
+  $("pad").hidden = false; document.body.style.overflow = "hidden";
   $("padBody").innerHTML = `
     <div class="pad-head"><span class="pad-ch han">${esc(ch)}</span><span class="pad-sub" id="padSub"></span></div>
+    <div id="padResult"></div>
     <div class="padStage" id="padStage">
       <svg class="padLayer" viewBox="0 0 ${PAD_U} ${PAD_U}" aria-hidden="true">
         <path d="M512 0V1024M0 512H1024" stroke="#e4d9c4" stroke-width="3" stroke-dasharray="14 12" fill="none"/>
@@ -3479,31 +3493,64 @@ function openPad(ch){
       </svg>
       <canvas id="padCv" class="padLayer padCv"></canvas>
     </div>
+    <div class="pad-modes" role="group" aria-label="Practice mode">
+      <button class="btn primary" id="padModeStep">Step by step</button>
+      <button class="btn ghost" id="padModeFree">Free write</button>
+    </div>
     <div class="pad-tools">
       <button class="btn ghost" id="padGuideBtn">Guide: full</button>
-      <button class="btn ghost" id="padWatch">▶ Watch the order</button>
+      <button class="btn ghost" id="padShowOne">Show next stroke</button>
+      <button class="btn ghost" id="padWatch">▶ Watch all</button>
       <button class="btn ghost" id="padUndo">Undo</button>
       <button class="btn ghost" id="padClear">Clear</button>
-      <button class="btn primary" id="padCheck">Check my strokes</button>
+      <button class="btn ghost" id="padCheckAll" hidden>Check all</button>
     </div>
-    <div id="padResult"></div>`;
-  // outline and hint from the stroke data
+`;
   if (e){
     $("padOutline").innerHTML = e[0].map(d => `<path d="${d}" fill="#dcd2bf"/>`).join("");
   } else {
     $("padResult").innerHTML = `<p class="sub">Stroke data for this character isn't loaded yet.</p>`;
   }
-  $("padSub").textContent = pen ? `${pen} strokes` : "";
+  $("padSub").textContent = total ? `${total} strokes` : "";
   padCv = $("padCv"); padCtx = padCv.getContext("2d");
   padSize();
   $("padGuideBtn").onclick = () => { padGuide = (padGuide + 1) % 3; padRefreshGuide(); };
+  $("padShowOne").onclick = () => padAnimate(padStrokes.length, padStrokes.length + 1);
   $("padWatch").onclick = padWatch;
-  $("padUndo").onclick = () => { padStrokes.pop(); padRedraw(); padRefreshGuide(); $("padResult").innerHTML = ""; };
-  $("padClear").onclick = () => { padStrokes = []; padRedraw(); padRefreshGuide(); $("padResult").innerHTML = ""; };
-  $("padCheck").onclick = padCheck;
+  $("padUndo").onclick = () => {
+    if (!padStrokes.length) return;
+    padStrokes.pop(); padStep = padStrokes.length; padFails = 0;
+    padRedraw(); padRefreshGuide(); padShowProgress();
+  };
+  $("padClear").onclick = () => { padStrokes = []; padStep = 0; padFails = 0; padRedraw(); padRefreshGuide(); padShowProgress(); };
+  $("padCheckAll").onclick = padCheck;
+  $("padModeStep").onclick = () => padSetMode("step");
+  $("padModeFree").onclick = () => padSetMode("free");
   padWire();
-  padRefreshGuide();
+  padSetMode("step");
   padRedraw();
+}
+function padSetMode(m){
+  padMode = m; padFails = 0;
+  $("padModeStep").className = "btn " + (m === "step" ? "primary" : "ghost");
+  $("padModeFree").className = "btn " + (m === "free" ? "primary" : "ghost");
+  $("padCheckAll").hidden = m !== "free";
+  $("padShowOne").hidden = m !== "step";
+  padRefreshGuide(); padShowProgress();
+}
+// Progress dots and the next instruction.
+function padShowProgress(hint){
+  const e = STROKES && STROKES[padCh], el = $("padResult");
+  if (!e || !el) return;
+  const total = e[0].length, n = padStrokes.length;
+  const dots = Array.from({length: total}, (_, i) =>
+    `<span class="dot ${i < n ? "ok" : i === n ? "now" : "todo"}">${i + 1}</span>`).join("");
+  let msg;
+  if (hint) msg = hint;
+  else if (n >= total) msg = "Character complete. Well done!";
+  else if (padMode === "step") msg = `Write stroke ${n + 1}. Start at the red dot and follow the dashed line.`;
+  else msg = "Free write: draw the whole character, then tap Check all.";
+  el.innerHTML = `<div class="card padScore"><div class="padDots">${dots}</div><p class="sub" id="padMsg">${esc(msg)}</p></div>`;
 }
 function padSize(){
   const st = $("padStage"), r = st.getBoundingClientRect();
@@ -3518,6 +3565,9 @@ function padPoint(e){
 function padWire(){
   padCv.style.touchAction = "none";
   padCv.onpointerdown = e => {
+    if (e.pointerType === "pen") padPenSeen = true;
+    if (padPenSeen && e.pointerType !== "pen") return; // palm or finger ignored once the pen is in use
+    if (e.button > 0) return;
     padCv.setPointerCapture(e.pointerId);
     padCur = {pts: [padPoint(e)], pen: e.pointerType === "pen"};
     padRedraw();
@@ -3525,9 +3575,12 @@ function padWire(){
   padCv.onpointermove = e => { if (!padCur) return; padCur.pts.push(padPoint(e)); padRedraw(); };
   const end = () => {
     if (!padCur) return;
-    if (padCur.pts.length > 1) padStrokes.push(padCur);
-    padCur = null; padRedraw(); padRefreshGuide();
-    $("padResult").innerHTML = "";
+    const st = padCur; padCur = null;
+    if (padMode === "step") padStepEnd(st);
+    else {
+      if (st.pts.length > 1) padStrokes.push(st);
+      padRedraw(); padRefreshGuide(); padShowProgress();
+    }
   };
   padCv.onpointerup = end;
   padCv.onpointercancel = end;
@@ -3562,22 +3615,65 @@ function padRefreshGuide(){
   } else hint.style.display = "none";
   if ($("padSub")) $("padSub").textContent = e ? (padStrokes.length ? `${padStrokes.length} of ${e[0].length} strokes` : `${e[0].length} strokes`) : "";
 }
-function padWatch(){
+function padAnimate(from, to){
   const e = STROKES && STROKES[padCh]; if (!e) return;
   const g = $("padAnim"); g.innerHTML = "";
-  let i = 0;
+  let k = from;
   const step = () => {
-    if (i >= e[1].length) { setTimeout(() => { g.innerHTML = ""; }, 900); return; }
-    const pts = e[1][i];
+    if (k >= to || k >= e[1].length){ setTimeout(() => { g.innerHTML = ""; }, 900); return; }
+    const pts = e[1][k];
     const d = "M " + pts.map(q => q.join(" ")).join(" L ");
     g.insertAdjacentHTML("beforeend", `<path d="${d}" fill="none" stroke="var(--seal)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" style="transition:stroke-dashoffset .55s ease"/>
       <circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="30" fill="var(--seal)"/>`);
     const path = g.querySelector("path:last-of-type");
     requestAnimationFrame(() => requestAnimationFrame(() => { path.style.strokeDashoffset = "0"; }));
-    i++;
+    k++;
     setTimeout(step, 750);
   };
   step();
+}
+function padWatch(){
+  const e = STROKES && STROKES[padCh]; if (!e) return;
+  padAnimate(0, e[1].length);
+}
+// One drawn stroke against the expected stroke for this step: right stroke, right place, right direction.
+function padJudge(st, med, i){
+  const pts = st.pts;
+  const dist = (a, b) => Math.hypot(a[0] - b.x, a[1] - b.y);
+  const cover = exp => exp.filter(q => pts.some(p => dist(q, p) < 120)).length / exp.length;
+  let best = -1, bestC = 0;
+  med.forEach((m, j) => { const c = cover(m); if (c > bestC){ bestC = c; best = j; } });
+  if (best < 0 || bestC < 0.45) return {ok: false, hint: "That doesn't match this stroke. Look at the red dashed line and try again."};
+  if (best !== i) return {ok: false, hint: `That's stroke ${best + 1}. Draw stroke ${i + 1} first.`};
+  const m = med[i], first = m[0], last = m[m.length - 1];
+  if (dist(first, pts[0]) > 220) return {ok: false, hint: "Start at the red dot."};
+  const ex = [last[0] - first[0], last[1] - first[1]];
+  const ac = [pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y];
+  const la = Math.hypot(...ex), lb = Math.hypot(...ac);
+  if (la > 60 && lb > 20){
+    const cos = (ex[0] * ac[0] + ex[1] * ac[1]) / (la * lb);
+    if (cos < 0.35) return {ok: false, hint: "Right stroke, wrong direction. Follow the arrow from the red dot."};
+  }
+  return {ok: true};
+}
+function padStepEnd(st){
+  const e = STROKES && STROKES[padCh]; if (!e) return;
+  const med = e[1], i = padStrokes.length;
+  if (i >= med.length) return;
+  if (st.pts.length < 3){ padRedraw(); return; } // a tap is not a stroke
+  const r = padJudge(st, med, i);
+  if (r.ok){
+    padStrokes.push(st); padStep = padStrokes.length; padFails = 0;
+    padRedraw(); padRefreshGuide();
+    padShowProgress(padStrokes.length >= med.length ? "Character complete. Well done!" : `Stroke ${i + 1} is right. Now stroke ${i + 2}.`);
+    try { navigator.vibrate && navigator.vibrate(12); } catch(err){}
+    if (padStrokes.length >= med.length) toast("Character complete");
+  } else {
+    padFails++;
+    padRedraw();
+    padShowProgress(padFails >= 2 ? `${r.hint} Here is stroke ${i + 1} again.` : r.hint);
+    if (padFails >= 2) padAnimate(i, i + 1);
+  }
 }
 // Each drawn stroke is matched to the stroke it is closest to, and checked for position, direction and order.
 function padCheck(){
