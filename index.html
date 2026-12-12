@@ -1005,6 +1005,29 @@ nav.tabs button .ico{font-size:20px}
 .todayline{margin-top:14px;font-size:14.5px}
 .meter{border-radius:8px;background:var(--sink);height:8px}
 .meter i{background:linear-gradient(90deg,#C43B31,#E0893A)}
+
+/* six-month plan */
+.sixmo{margin:14px 0}
+.sixmo h2{margin:18px 0 6px;font-size:18px}
+.plan-stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.plan-stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.plan-stat b{display:block;font-size:17px;color:var(--ink);overflow-wrap:anywhere}
+.plan-bar{height:8px;border-radius:99px;background:var(--sink);overflow:hidden;margin-top:8px}
+.plan-bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--yue);transition:width .4s ease}
+.plan-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.plan-row input{width:90px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);font:inherit;color:var(--ink)}
+.plan-mission{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+.plan-ph{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--hair)}
+.plan-ph:first-of-type{border-top:0}
+.plan-ph .han{font-size:20px}
+.plan-ph .py{color:var(--muted);font-size:13px}
+.plan-ph .en{color:var(--muted);font-size:13px}
+.plan-ph button{min-width:44px;min-height:44px;width:auto;flex:0 0 auto;margin-top:0;padding:0 12px}
+.plan-ph .han{display:block;white-space:nowrap;font-size:20px;margin-bottom:2px}
+.plan-ph{flex-wrap:wrap}
+.plan-ph>div{min-width:0;flex:1 1 150px}
+.sixmo .plan-row .btn{width:auto;margin-top:0;flex:0 0 auto;padding:10px 14px}
+.sixmo .plan-row .btn.primary{flex:1 1 100%}
 </style>
 </head>
 <body>
@@ -1020,6 +1043,7 @@ nav.tabs button .ico{font-size:20px}
   </header>
 
   <div id="levelCard"></div>
+  <div id="planBox" class="sixmo"></div>
   <div class="btnrow readerRow"><button class="btn primary" id="openReader">📖 Read</button><button class="btn primary" id="openLook">📷 Look at something</button></div>
   <button class="btn ghost readerBtn" id="openCanto">🈶 Cantonese reading</button>
   <div id="bridgeCard"></div>
@@ -2355,9 +2379,156 @@ function renderLevel(){
   </div>`;
 }
 
+
+// ---------- six-month plan: speaking log, dashboard, home missions ----------
+const PLAN_WEEK_MIN = 270;        // 45 min × 6 days
+const PLAN_WEEK_SESS = 3;         // sessions with people per week
+const PLAN_MONTH_WORDS = [120, 250, 400, 550, 700, 800];
+const MISSIONS = [
+  {t:"Ask about her day", tip:"Ask how her day went, then listen for the answer.", p:[
+    {zh:"你今天过得怎么样？", py:"Nǐ jīntiān guò de zěnmeyàng?", en:"How was your day today?"},
+    {zh:"我今天很好。", py:"Wǒ jīntiān hěn hǎo.", en:"I'm well today."}]},
+  {t:"Food at home", tip:"Use this at mealtime, even if the answer is just yes or no.", p:[
+    {zh:"吃饭了吗？", py:"Chī fàn le ma?", en:"Have you eaten?"},
+    {zh:"晚上想吃什么？", py:"Wǎnshang xiǎng chī shénme?", en:"What do you want to eat tonight?"}]},
+  {t:"Shopping", tip:"Try it in a shop, or ask about things at home.", p:[
+    {zh:"这个多少钱？", py:"Zhège duōshao qián?", en:"How much is this?"},
+    {zh:"我想买这个。", py:"Wǒ xiǎng mǎi zhège.", en:"I'd like to buy this."}]},
+  {t:"Asking for help to understand", tip:"Say this every time you miss something. It's the most useful phrase you'll learn.", p:[
+    {zh:"我没听懂，请你再说一遍。", py:"Wǒ méi tīng dǒng, qǐng nǐ zài shuō yí biàn.", en:"I didn't understand, please say it again."},
+    {zh:"慢一点儿说，好吗？", py:"Màn yìdiǎn shuō, hǎo ma?", en:"Could you speak more slowly?"}]},
+  {t:"Weekend plans", tip:"Talk about where you'd like to go together.", p:[
+    {zh:"周末我们去哪儿？", py:"Zhōumò wǒmen qù nǎr?", en:"Where shall we go at the weekend?"}]},
+  {t:"Family", tip:"Ask after her family. It shows you're listening.", p:[
+    {zh:"你妈妈身体好吗？", py:"Nǐ māma shēntǐ hǎo ma?", en:"Is your mum well?"}]},
+  {t:"Cooking together", tip:"Good for an evening in the kitchen.", p:[
+    {zh:"我们一起做饭吧。", py:"Wǒmen yìqǐ zuò fàn ba.", en:"Let's cook together."}]},
+  {t:"Checking how she is", tip:"A quick check-in at the end of a long day.", p:[
+    {zh:"你累不累？", py:"Nǐ lèi bu lèi?", en:"Are you tired?"},
+    {zh:"我有点儿累。", py:"Wǒ yǒudiǎn lèi.", en:"I'm a bit tired."}]},
+  {t:"Talking about work", tip:"Tell her about your day at the pharmacy.", p:[
+    {zh:"我今天在药房上班。", py:"Wǒ jīntiān zài yàofáng shàngbān.", en:"I worked at the pharmacy today."}]},
+  {t:"Asking for a hand", tip:"Useful for small favours around the house.", p:[
+    {zh:"你能帮我一下吗？", py:"Nǐ néng bāng wǒ yíxià ma?", en:"Can you help me for a moment?"}]},
+  {t:"Going out", tip:"Invite her for a walk or a trip out.", p:[
+    {zh:"我们出去走走吧。", py:"Wǒmen chūqù zǒuzou ba.", en:"Let's go out for a walk."}]},
+  {t:"Making plans", tip:"Arrange something for the next day.", p:[
+    {zh:"明天你有空吗？", py:"Míngtiān nǐ yǒu kòng ma?", en:"Are you free tomorrow?"}]},
+];
+
+function planState(){
+  if (!S.plan || typeof S.plan !== "object") S.plan = {};
+  const p = S.plan;
+  if (typeof p.startDay !== "number"){ p.startDay = today(); save(); }
+  if (!Array.isArray(p.speak)) p.speak = [];
+  if (!p.mdone || typeof p.mdone !== "object") p.mdone = {};
+  if (!Array.isArray(p.checks)) p.checks = [];
+  if (typeof p.run !== "number") p.run = 0;
+  return p;
+}
+const planWeekOf = (p, d) => Math.floor((d - p.startDay) / 7);
+
+function planAddSpeak(who, mins){
+  const p = planState();
+  const m = Math.round(Number(mins));
+  if (!m || m < 1){ toast("Enter how many minutes you spoke."); return; }
+  p.speak.push({d: today(), m, who});
+  save(); renderPlan();
+  toast(who === "app" ? `Logged ${m} min of app practice.` : `Logged ${m} min with ${who === "wife" ? "your wife" : who === "family" ? "family" : "someone"}.`);
+}
+
+function renderPlan(){
+  const box = $("planBox"); if (!box) return;
+  const p = planState();
+  const t = today();
+  const wk = planWeekOf(p, t);
+  const days = t - p.startDay;
+  const month = Math.min(6, Math.floor(days / 30) + 1);
+  const weekMin = p.speak.filter(e => planWeekOf(p, e.d) === wk).reduce((a, e) => a + e.m, 0);
+  const weekPeople = p.speak.filter(e => planWeekOf(p, e.d) === wk && e.who !== "app").length;
+  const words = levelInfo().n;
+  const monthTarget = PLAN_MONTH_WORDS[month - 1];
+  const pct = (v, max) => Math.min(100, Math.round(100 * v / max));
+  const running = p.run > 0;
+  const mission = MISSIONS[((wk % MISSIONS.length) + MISSIONS.length) % MISSIONS.length];
+  const done = !!p.mdone[wk];
+  const lastCheck = p.checks.length ? Math.max(...p.checks) : null;
+  const checkDue = lastCheck === null || t - lastCheck >= 30;
+  const elapsed = running ? Math.floor((Date.now() - p.run) / 1000) : 0;
+  const fmt = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+  box.innerHTML = `
+    <h2>Your six months</h2>
+    <p class="sub">Targets are planning estimates. Aim for ${PLAN_WEEK_MIN} minutes and ${PLAN_WEEK_SESS} conversations with people each week.</p>
+    <div class="plan-stats">
+      <div class="plan-stat"><span class="sub">This week</span><b>${weekMin} / ${PLAN_WEEK_MIN} min</b>
+        <div class="plan-bar"><i style="width:${pct(weekMin, PLAN_WEEK_MIN)}%"></i></div></div>
+      <div class="plan-stat"><span class="sub">Talks with people</span><b>${weekPeople} / ${PLAN_WEEK_SESS}</b>
+        <div class="plan-bar"><i style="width:${pct(weekPeople, PLAN_WEEK_SESS)}%"></i></div></div>
+      <div class="plan-stat"><span class="sub">Month ${month} of 6</span><b>${words} / ${monthTarget} words</b>
+        <div class="plan-bar"><i style="width:${pct(words, monthTarget)}%"></i></div></div>
+      <div class="plan-stat"><span class="sub">Missions done</span><b>${Object.keys(p.mdone).length}</b>
+        <span class="sub">since you started</span></div>
+    </div>
+
+    <h2>Speaking timer</h2>
+    <div class="plan-row">
+      <button class="btn ${running ? "" : "primary"}" id="planGo">${running ? "Stop" : "Start timer"}</button>
+      <span class="sub" id="planClock">${running ? fmt(elapsed) : "Not running"}</span>
+    </div>
+    <div class="plan-row">
+      <input type="number" id="planMin" min="1" max="600" inputmode="numeric" placeholder="min" aria-label="Minutes spoken">
+      <button class="btn ghost" data-who="wife">With wife</button>
+      <button class="btn ghost" data-who="family">Family</button>
+      <button class="btn ghost" data-who="other">Someone else</button>
+      <button class="btn ghost" data-who="app">App practice</button>
+    </div>
+    <p class="sub">Only talk Mandarin while the timer runs, then log it here.</p>
+
+    <h2>This week's home mission</h2>
+    <div class="plan-mission">
+      <div class="lk-title">Week ${wk + 1} · ${esc(mission.t)}</div>
+      <p class="sub" style="margin:4px 0 8px">${esc(mission.tip)}</p>
+      ${mission.p.map((ph, i) => `<div class="plan-ph">
+        <div><span class="han">${esc(ph.zh)}</span>
+        <div class="py">${esc(ph.py)}</div><div class="en">${esc(ph.en)}</div></div>
+        <button class="btn ghost" data-say="${i}" aria-label="Hear it">🔊</button></div>`).join("")}
+      <div class="btnrow" style="margin-top:10px">
+        ${done ? `<span class="sub">✓ Done this week</span>` : `<button class="btn primary" id="planDone">I used it with her</button>`}
+      </div>
+    </div>
+
+    <h2>Monthly check</h2>
+    <div class="plan-mission">
+      <p class="sub" style="margin:0 0 8px">${lastCheck === null ? "Record a three-minute chat with your wife, then compare it next month." : `Last recording: ${t - lastCheck === 0 ? "today" : (t - lastCheck) + " days ago"}.`}</p>
+      ${checkDue ? `<button class="btn primary" id="planCheck">I recorded a three-minute chat</button>` : `<span class="sub">Next check due in ${30 - (t - lastCheck)} days.</span>`}
+    </div>`;
+
+  const go = $("planGo");
+  go.onclick = () => {
+    if (p.run > 0){
+      const mins = Math.max(1, Math.round((Date.now() - p.run) / 60000));
+      p.run = 0; save(); clearInterval(planTick); planTick = null;
+      renderPlan();
+      $("planMin").value = mins;
+    } else {
+      p.run = Date.now(); save(); renderPlan();
+    }
+  };
+  box.querySelectorAll("[data-who]").forEach(b => b.onclick = () => planAddSpeak(b.dataset.who, $("planMin").value));
+  box.querySelectorAll("[data-say]").forEach(b => b.onclick = () => { try { stopSpeech(); speak(mission.p[+b.dataset.say].zh, "m"); } catch(e){} });
+  if ($("planDone")) $("planDone").onclick = () => { p.mdone[wk] = true; save(); renderPlan(); toast("Mission done. Well done."); };
+  if ($("planCheck")) $("planCheck").onclick = () => { p.checks.push(t); save(); renderPlan(); toast("Check recorded."); };
+
+  clearInterval(planTick); planTick = null;
+  if (running) planTick = setInterval(() => { const el = $("planClock"); if (el) el.textContent = fmt(Math.floor((Date.now() - p.run) / 1000)); else { clearInterval(planTick); } }, 1000);
+}
+let planTick = null;
+
 function renderHome(){
   $("greet").textContent = greeting();
   renderLevel();
+  renderPlan();
   if ($("openReader")) $("openReader").onclick = openReader;
   if ($("openLook")) $("openLook").onclick = openLook;
   if ($("openCanto")) $("openCanto").onclick = openCanto;
