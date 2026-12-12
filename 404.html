@@ -847,7 +847,11 @@ body.incall .toast{bottom:calc(172px + env(safe-area-inset-bottom,0px));backgrou
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
 .chips button[aria-pressed="true"]{background:var(--seal);border-color:var(--seal);color:#fff}
-.lookVid{display:block;width:100%;max-height:60vh;border-radius:20px;background:#000;object-fit:cover;margin-top:8px}
+.lookVid{display:block;width:100%;max-height:62vh;border-radius:20px;background:#000;object-fit:cover;margin-top:8px}
+.livewrap{position:relative}
+.livecap{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(24,18,12,.8);color:#FFF8EE;border-radius:16px;padding:12px 14px;font-size:16px;line-height:1.5;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.livecap div{margin:2px 0}
+.livecap div:first-child{font-family:var(--serif)}
 .look-text{margin-top:8px}
 .lookGist{margin-top:14px;padding:14px 16px}
 .lookGist h3{margin:0 0 8px;font-size:15px;font-family:var(--serif)}
@@ -1930,6 +1934,7 @@ function openLook(){
   renderLookStart();
 }
 function closeLook(){
+  stopLive();
   stopCam();
   $("look").hidden = true;
   document.body.style.overflow = "";
@@ -1953,6 +1958,7 @@ function wireChips(){
     S.settings.lookLangs = next; save();
     b.setAttribute("aria-pressed", String(next[k]));
     if (lookData) renderLookResult(); // refresh the open explanation
+    if (liveOn) renderLiveCaption();
   });
 }
 function renderLookStart(){
@@ -1961,11 +1967,10 @@ function renderLookStart(){
     <h2>Look at something</h2>
     <p class="sub">Point the camera at a sign, menu, label or page. Tap any word to understand it.</p>
     ${langChips()}
-    <video id="lookVid" class="lookVid" playsinline muted hidden></video>
     <canvas id="lookCv" hidden></canvas>
     <div id="lookCam"></div>
     <input type="file" id="lookFile" accept="image/*" capture="environment" hidden>
-    <div class="btnrow"><button class="btn primary" id="lookTake">📷 Take a photo</button><button class="btn ghost" id="lookPick">Choose a photo</button></div>
+    <div class="btnrow"><button class="btn primary" id="lookLive">📹 Live view</button><button class="btn" id="lookTake">📷 Take a photo</button><button class="btn ghost" id="lookPick">Choose a photo</button></div>
     <div id="lookOut"></div>`;
   wireChips();
   $("lookPick").onclick = () => $("lookFile").click();
@@ -1974,32 +1979,116 @@ function renderLookStart(){
     try { const img = await photoToJpeg(f); analyzeLook(img.dataUrl, img.b64); }
     catch(e){ $("lookOut").innerHTML = `<div class="hw"><b>Couldn't open that photo</b></div>`; }
   };
-  $("lookTake").onclick = startLookCam;
+  $("lookTake").onclick = takePhotoFlow;
+  $("lookLive").onclick = startLiveFlow;
 }
-async function startLookCam(){
-  const v = $("lookVid");
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    $("lookFile").click(); return; // no live camera here: use the phone's camera app instead
-  }
+// Opens the camera once. Returns false when there is no live camera here.
+async function openCamera(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
   try {
     if (!lookStream) lookStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
-    v.srcObject = lookStream; v.hidden = false; await v.play();
-    $("lookTake").textContent = "📸 Capture";
-    $("lookTake").onclick = captureLook;
-  } catch(e){
-    $("lookFile").click();
-  }
+    return true;
+  } catch(e){ return false; }
+}
+async function takePhotoFlow(){
+  if (!await openCamera()){ $("lookFile").click(); return; }
+  $("lookCam").innerHTML = `<video id="lookVid" class="lookVid" playsinline muted></video>
+    <div class="btnrow"><button class="btn primary" id="shutter">📸 Capture</button></div>`;
+  const v = $("lookVid"); v.srcObject = lookStream; await v.play().catch(() => {});
+  $("shutter").onclick = captureLook;
 }
 function captureLook(){
-  const v = $("lookVid"), cv = $("lookCv");
-  const k = Math.min(1, 1024 / Math.max(v.videoWidth || 1, v.videoHeight || 1));
+  const v = $("lookVid");
+  const dataUrl = frameDataUrl(v, 1024);
+  stopCam();
+  analyzeLook(dataUrl, dataUrl.split(",")[1]);
+}
+function frameDataUrl(v, max){
+  const cv = $("lookCv");
+  const k = Math.min(1, max / Math.max(v.videoWidth || 1, v.videoHeight || 1));
   cv.width = Math.max(1, Math.round((v.videoWidth || 640) * k));
   cv.height = Math.max(1, Math.round((v.videoHeight || 480) * k));
   cv.getContext("2d").drawImage(v, 0, 0, cv.width, cv.height);
-  const dataUrl = cv.toDataURL("image/jpeg", 0.85);
-  stopCam(); v.hidden = true;
-  analyzeLook(dataUrl, dataUrl.split(",")[1]);
+  return cv.toDataURL("image/jpeg", 0.85);
 }
+
+// ---- Live view: the camera stays on, and the translation updates over the picture ----
+let liveOn = false, liveTimer = null, liveSig = null, liveText = null, liveBackoff = 0;
+const LIVE_PROMPT = `This camera view may show Chinese text: a sign, menu, label or page. Read the Chinese in view and explain it for an adult learner who speaks Cantonese but cannot read Chinese.
+Reply with only JSON: {"text":"the Chinese text in view, simplified, exactly as printed","words":[],"gist":{"en":"one short English sentence on what it says","man":"the same in simplified Chinese","yue":"the same in Cantonese, traditional characters"}}
+If there is no Chinese in view, reply {"text":"","words":[],"gist":{}}.`;
+// A tiny greyscale thumbnail, used to skip the AI when the picture has not changed.
+function frameSig(v){
+  const c = document.createElement("canvas"); c.width = 24; c.height = 24;
+  const g = c.getContext("2d"); g.drawImage(v, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data, out = new Array(576);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) out[j] = d[i] * 0.3 + d[i+1] * 0.59 + d[i+2] * 0.11;
+  return out;
+}
+function sigDiff(a, b){
+  if (!a || !b) return 255;
+  let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+  return s / a.length;
+}
+async function startLiveFlow(){
+  if (!await openCamera()){ $("lookFile").click(); return; }
+  $("lookCam").innerHTML = `<div class="livewrap">
+      <video id="lookVid" class="lookVid" playsinline muted></video>
+      <div id="liveCap" class="livecap">Point the camera at some Chinese text…</div>
+    </div>
+    <p class="sub" id="liveNote"></p>
+    <div class="btnrow"><button class="btn primary" id="liveFreeze">❄ Freeze and explain</button><button class="btn ghost" id="liveStop">Stop</button></div>`;
+  const v = $("lookVid"); v.srcObject = lookStream; await v.play().catch(() => {});
+  $("liveFreeze").onclick = freezeLive;
+  $("liveStop").onclick = () => { stopLive(); renderLookStart(); };
+  liveOn = true; liveSig = null; liveText = null; liveBackoff = 0;
+  tickLive();
+}
+function stopLive(){
+  liveOn = false;
+  clearTimeout(liveTimer); liveTimer = null;
+  stopCam();
+}
+async function tickLive(){
+  if (!liveOn) return;
+  const v = $("lookVid");
+  if (!v || v.readyState < 2 || Date.now() < liveBackoff){ liveTimer = setTimeout(tickLive, 800); return; }
+  const cur = frameSig(v);
+  if (sigDiff(cur, liveSig) <= 6 && liveSig){ liveTimer = setTimeout(tickLive, 1500); return; } // nothing has moved
+  liveSig = cur;
+  const dataUrl = frameDataUrl(v, 640);
+  try {
+    const d = await SAMPLE.json([{role:"user", content: LIVE_PROMPT}],
+      {modelTier:"quick", cache:false, maxTokens:700, image:{mimeType:"image/jpeg", data: dataUrl.split(",")[1]}});
+    if (!liveOn) return;
+    const text = d && d.text ? String(d.text).trim() : "";
+    liveText = text ? {text, words: [], gist: d.gist || {}, img: dataUrl} : null;
+    renderLiveCaption();
+  } catch(e){
+    if (!liveOn) return;
+    liveBackoff = Date.now() + 20000;
+    $("liveNote").textContent = "Paused for a moment. " + handleAIError(e);
+  }
+  if (liveOn) liveTimer = setTimeout(tickLive, 2500);
+}
+function renderLiveCaption(){
+  const cap = $("liveCap"); if (!cap) return;
+  if (!liveText){ cap.textContent = "No Chinese text in view yet…"; return; }
+  const L = lookLangs(), g = liveText.gist || {};
+  const lines = [L.en && g.en && `EN  ${g.en}`, L.man && g.man && `普通话  ${g.man}`, L.yue && g.yue && `粵語  ${g.yue}`].filter(Boolean);
+  cap.innerHTML = lines.length ? lines.map(x => `<div>${esc(x)}</div>`).join("") : esc(liveText.text.slice(0, 60));
+}
+function freezeLive(){
+  if (!liveText){ toast("Nothing readable yet. Point at some Chinese text."); return; }
+  const shot = liveText;
+  stopLive();
+  lookData = {text: shot.text, words: [], gist: shot.gist || {}, img: shot.img};
+  $("lookCam").innerHTML = "";
+  renderLookResult();
+  $("lookOut").insertAdjacentHTML("afterbegin", `<button class="btn ghost" id="liveBack" style="margin-bottom:12px">📹 Back to live view</button>`);
+  $("liveBack").onclick = () => { $("lookOut").innerHTML = ""; startLiveFlow(); };
+}
+
 const LOOK_PROMPT = `This photo may contain Chinese text: a sign, menu, label, page or chat. Read every Chinese line in reading order, and break it into words or short phrases for an adult learner who speaks Cantonese but cannot read Chinese.
 Reply with only JSON: {"text":"all the Chinese text, simplified, exactly as printed","words":[{"zh":"word or phrase exactly as in text","py":"pinyin with tone marks","jp":"Jyutping with tone numbers","yue":"Cantonese characters if they differ, otherwise empty","en":"short English meaning"}],"gist":{"en":"one sentence in English saying what this is and what it means","man":"the same in simplified Chinese","yue":"the same in Cantonese, traditional characters"}}
 If there is no Chinese, reply {"text":"","words":[],"gist":{}}.`;
