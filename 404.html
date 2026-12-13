@@ -1190,6 +1190,16 @@ nav.tabs button .ico{font-size:20px}
 .pen-shortcut b{display:block;font-size:16px}
 .pen-shortcut .sub{font-size:13px}
 .pen-ico{width:44px;height:44px;border-radius:14px;background:#5B6E8C;display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 auto}
+
+/* coach */
+.coach-ico-s{background:#2E8B7A}
+.coach-head{display:flex;gap:12px;align-items:center}
+.coach-title{font-weight:700;font-size:17px;color:var(--ink)}
+.coach-out{margin-top:12px;background:var(--paper);border:1px solid var(--hair);border-radius:14px;padding:12px;font-size:15px;line-height:1.5}
+.coach-out p{margin:0 0 8px}
+.coach-out ul{margin:4px 0 8px;padding-left:20px}
+.coach-h{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.coach-q{font-style:italic;color:var(--muted);margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -1412,6 +1422,7 @@ nav.tabs button .ico{font-size:20px}
 </div>
 <div id="practiceScreen" class="rdr" hidden role="dialog" aria-label="Practice">
   <div class="rdr-top"><button class="btn ghost" data-home>‹ Home</button><span class="rdr-title">Practice</span><span></span></div>
+  <button class="pr-card pen-shortcut" id="coachShortcut"><span class="pen-ico coach-ico-s" aria-hidden="true">🧭</span><span><b>Coach</b><span class="sub">Your weekly summary and next steps</span></span><span aria-hidden="true">›</span></button>
   <button class="pr-card pen-shortcut" id="penShortcut"><span class="pen-ico" aria-hidden="true">✏️</span><span><b>Pen writing</b><span class="sub">Trace characters stroke by stroke, or write from memory</span></span><span aria-hidden="true">›</span></button>
   <div class="todo" id="todoList"></div>
   <div class="todayline" id="todayLine"></div>
@@ -3097,8 +3108,8 @@ function renderPenChars(){
   });
 }
 function wirePenShortcut(){
-  const b = $("penShortcut"); if (!b) return;
-  b.onclick = () => { $("practiceScreen").hidden = true; openPen(); };
+  const b = $("penShortcut"); if (b) b.onclick = () => { $("practiceScreen").hidden = true; openPen(); };
+  const c = $("coachShortcut"); if (c) c.onclick = () => { $("practiceScreen").hidden = true; openPlan(false); };
 }
 function openPractice(){
   $("practiceScreen").hidden = false; document.body.style.overflow = "hidden";
@@ -3108,10 +3119,97 @@ function closeOverlays(){
   document.body.style.overflow = ""; stopSpeech();
 }
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-home]")){ closeOverlays(); show("home"); } });
+// ---- Coach: reads your own practice numbers and suggests the next steps ----
+function coachStats(){
+  const p = planState(), t = today(), wk = planWeekOf(p, t);
+  const sumWhere = f => p.speak.filter(f).reduce((a, e) => a + e.m, 0);
+  const m = memState();
+  const tried = Object.keys(m.tries);
+  const struggling = tried
+    .filter(c => (m.tries[c] || 0) > (m.ok[c] || 0))
+    .sort((a, b) => (m.tries[b] - (m.ok[b] || 0)) - (m.tries[a] - (m.ok[a] || 0)))
+    .slice(0, 5);
+  const month = Math.min(6, Math.floor((t - p.startDay) / 30) + 1);
+  const lastDay = p.speak.length ? Math.max(...p.speak.map(e => e.d)) : null;
+  return {
+    weekOfSix: Math.min(wk + 1, 26), monthOfSix: month,
+    speakingMinutesThisWeek: sumWhere(e => planWeekOf(p, e.d) === wk),
+    speakingMinutesLastWeek: sumWhere(e => planWeekOf(p, e.d) === wk - 1),
+    weeklyTargetMinutes: PLAN_WEEK_MIN,
+    talksWithPeopleThisWeek: p.speak.filter(e => planWeekOf(p, e.d) === wk && e.who !== "app").length,
+    weeklyTargetTalks: PLAN_WEEK_SESS,
+    daysSinceLastSpeaking: lastDay === null ? null : t - lastDay,
+    daysWithSpeakingLogged: new Set(p.speak.map(e => e.d)).size,
+    totalSpeakingMinutes: sumWhere(() => true),
+    wordsLearnedWell: levelInfo().n,
+    monthWordTarget: PLAN_MONTH_WORDS[month - 1],
+    missionsDone: Object.keys(p.mdone).length,
+    trialItemsTicked: Object.values(p.trial).filter(Boolean).length,
+    monthlyChecksRecorded: p.checks.length,
+    toneAnswersRight: toneScore.r, toneAnswersTotal: toneScore.t,
+    handwritingCharactersTried: tried.length,
+    handwritingRemembered: Object.keys(m.ok).filter(c => m.ok[c] > 0).length,
+    handwritingStruggles: struggling
+  };
+}
+function coachPrompt(stats, question){
+  const base = "You are a supportive, practical coach for an adult learning Mandarin to talk with a native-speaking wife and in-laws, and Cantonese to talk with their mum. Use ONLY the numbers and facts in the data below. Do not invent figures, levels, dates or test results. Be honest, specific and brief. Never promise fluency by a date and never state an HSK level. Suggest practice that fits everyday family life.";
+  const data = `Progress data: ${JSON.stringify(stats)}`;
+  if (question) return `${base}\n${data}\n\nThe learner asks: ${question}\nReply ONLY with JSON: {"answer":"a short reply of two to four sentences"}`;
+  return `${base}\n${data}\n\nReply ONLY with JSON: {"summary":"two sentences on how the week went","next":["up to three specific, short things to do next week"],"watch":["up to two things to watch out for, or an empty list"]}`;
+}
+function renderCoach(){
+  const box = $("coachBox"); if (!box) return;
+  box.innerHTML = `<div class="pr-card coach">
+      <div class="coach-head"><span class="pen-ico coach-ico-s" aria-hidden="true">🧭</span>
+        <div><div class="coach-title">Coach</div><div class="sub">Looks at your practice numbers and suggests what to do next.</div></div></div>
+      <div class="btnrow" style="margin-top:10px"><button class="btn primary" id="coachSum">Get my weekly summary</button></div>
+      <div id="coachOut"></div>
+      <form class="kid-input" id="coachForm" autocomplete="off">
+        <input id="coachQ" maxlength="200" placeholder="Ask about your progress" aria-label="Question for the coach">
+        <button class="btn ghost" type="submit" id="coachAsk">Ask</button>
+      </form>
+      <p class="kid-note">Uses the AI service on your key. Only your practice numbers are sent, not names.</p>
+    </div>`;
+  $("coachSum").onclick = coachSummary;
+  $("coachForm").onsubmit = e => { e.preventDefault(); coachAsk($("coachQ").value.trim()); };
+}
+function coachSetBusy(on){
+  ["coachSum","coachAsk"].forEach(id => { const b = $(id); if (b) b.disabled = on; });
+}
+async function coachSummary(){
+  if (!aiOn()){ $("coachOut").innerHTML = `<div class="note">Add your key in the grown-up settings first, then come back here.</div>`; return; }
+  coachSetBusy(true); $("coachOut").innerHTML = `<p class="sub" style="margin-top:12px">Looking at your numbers…</p>`;
+  try {
+    const d = await SAMPLE.json(coachPrompt(coachStats()), {maxTokens: 500});
+    if (!d || !d.summary) throw new Error("empty");
+    const list = a => (Array.isArray(a) ? a.filter(Boolean) : []);
+    const next = list(d.next), watch = list(d.watch);
+    $("coachOut").innerHTML = `<div class="coach-out">
+        <p>${esc(d.summary)}</p>
+        ${next.length ? `<div class="coach-h">Next steps</div><ul>${next.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+        ${watch.length ? `<div class="coach-h">Watch out for</div><ul>${watch.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      </div>`;
+  } catch(e){
+    $("coachOut").innerHTML = `<div class="note">The coach couldn't reply just now. Check your connection and key, then try again.</div>`;
+  } finally { coachSetBusy(false); }
+}
+async function coachAsk(q){
+  if (!q) return;
+  if (!aiOn()){ $("coachOut").innerHTML = `<div class="note">Add your key in the grown-up settings first, then come back here.</div>`; return; }
+  coachSetBusy(true); $("coachOut").innerHTML = `<p class="sub" style="margin-top:12px">Thinking…</p>`;
+  try {
+    const d = await SAMPLE.json(coachPrompt(coachStats(), q.slice(0, 200)), {maxTokens: 300});
+    if (!d || !d.answer) throw new Error("empty");
+    $("coachOut").innerHTML = `<div class="coach-out"><div class="coach-q">“${esc(q)}”</div><p>${esc(d.answer)}</p></div>`;
+  } catch(e){
+    $("coachOut").innerHTML = `<div class="note">The coach couldn't reply just now. Check your connection and key, then try again.</div>`;
+  } finally { coachSetBusy(false); }
+}
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
-  renderPlan(); renderTones();
+  renderCoach(); renderPlan(); renderTones();
   if (scrollToTones) $("toneBox").scrollIntoView({block: "start"});
   else $("planScreen").scrollTop = 0;
 }
@@ -5304,6 +5402,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 </div>
 <div id="planScreen" class="rdr" hidden role="dialog" aria-label="My plan">
   <div class="rdr-top"><button class="btn ghost" id="planClose">‹ Home</button><span class="rdr-title">My plan</span><span></span></div>
+  <div id="coachBox" class="sixmo"></div>
   <div id="planBox" class="sixmo"></div>
   <div id="toneBox" class="sixmo"></div>
 </div>
