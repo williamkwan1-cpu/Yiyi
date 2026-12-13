@@ -1200,6 +1200,11 @@ nav.tabs button .ico{font-size:20px}
 .coach-out ul{margin:4px 0 8px;padding-left:20px}
 .coach-h{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:8px}
 .coach-q{font-style:italic;color:var(--muted);margin-bottom:6px}
+
+/* gentle nudge */
+.nudge{display:flex;align-items:stretch;gap:6px;margin:4px 0 6px;background:var(--seal-wash);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.nudge-main{flex:1;text-align:left;background:none;border:0;padding:12px 14px;font:inherit;font-size:15px;line-height:1.4;color:var(--ink);cursor:pointer;min-height:44px}
+.nudge-x{flex:0 0 auto;width:44px;background:none;border:0;border-left:1px solid var(--line);font-size:16px;color:var(--muted);cursor:pointer}
 </style>
 </head>
 <body>
@@ -1215,6 +1220,7 @@ nav.tabs button .ico{font-size:20px}
   </header>
 
   <div id="levelCard"></div>
+  <div id="nudgeHome"></div>
 
   <nav class="apps" aria-label="Sections">
     <button class="app" id="tilePractice"><span class="app-ico" style="--c:#C9552F" aria-hidden="true">🎯<i class="app-badge" id="badgeDue" hidden></i></span><span class="app-lab">Practice</span></button>
@@ -3206,6 +3212,32 @@ async function coachAsk(q){
     $("coachOut").innerHTML = `<div class="note">The coach couldn't reply just now. Check your connection and key, then try again.</div>`;
   } finally { coachSetBusy(false); }
 }
+// ---- Gentle nudge on Home: shown only when you're behind this week's pace ----
+function nudgeInfo(){
+  const p = planState(), t = today();
+  const dayInWeek = ((t - p.startDay) % 7 + 7) % 7 + 1; // 1 to 7
+  if (dayInWeek < 2) return null;                       // give new users a few days first
+  const wk = planWeekOf(p, t);
+  const weekMin = p.speak.filter(e => planWeekOf(p, e.d) === wk).reduce((a, e) => a + e.m, 0);
+  const expected = Math.round(PLAN_WEEK_MIN * dayInWeek / 7);
+  const lastDay = p.speak.length ? Math.max(...p.speak.map(e => e.d)) : null;
+  if (weekMin === 0 && dayInWeek >= 3) return {text: "Nothing logged this week yet. Even 10 minutes counts."};
+  if (weekMin < expected - 15) return {text: `${expected - weekMin} minutes behind this week's pace. One 15-minute chat with your wife would help.`};
+  if (lastDay !== null && t - lastDay >= 2) return {text: `Last logged practice was ${t - lastDay} days ago. A short session today keeps it going.`};
+  return null;
+}
+function renderNudge(){
+  const box = $("nudgeHome"); if (!box) return;
+  const p = planState();
+  const info = p.nudgeDay === today() ? null : nudgeInfo();
+  if (!info){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="nudge" role="status">
+      <button class="nudge-main" id="nudgeGo"><span aria-hidden="true">🧭</span> ${esc(info.text)}</button>
+      <button class="nudge-x" id="nudgeX" aria-label="Hide for today">✕</button>
+    </div>`;
+  $("nudgeGo").onclick = () => openPlan(false);
+  $("nudgeX").onclick = () => { p.nudgeDay = today(); save(); renderNudge(); };
+}
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
@@ -3217,6 +3249,7 @@ function closePlan(){ closeOverlays(); show("home"); }
 function renderHome(){
   $("greet").textContent = greeting();
   renderLevel();
+  renderNudge();
   renderPlan();
   renderTones();
   if ($("openReader")) $("openReader").onclick = openReader;
