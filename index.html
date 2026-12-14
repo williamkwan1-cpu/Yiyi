@@ -1205,6 +1205,18 @@ nav.tabs button .ico{font-size:20px}
 .nudge{display:flex;align-items:stretch;gap:6px;margin:4px 0 6px;background:var(--seal-wash);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .nudge-main{flex:1;text-align:left;background:none;border:0;padding:12px 14px;font:inherit;font-size:15px;line-height:1.4;color:var(--ink);cursor:pointer;min-height:44px}
 .nudge-x{flex:0 0 auto;width:44px;background:none;border:0;border-left:1px solid var(--line);font-size:16px;color:var(--muted);cursor:pointer}
+
+/* HSK roadmap */
+.hsk-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--hair)}
+.hsk-row:first-of-type{border-top:0}
+.hsk-l{width:58px;flex:0 0 auto;font-weight:700;color:var(--ink)}
+.hsk-mid{flex:1;min-width:0}
+.hsk-mid b{display:block;font-size:15px}
+.hsk-mid .sub{font-size:13px}
+.hsk-st{width:44px;text-align:right;font-weight:700;color:var(--muted);flex:0 0 auto}
+.hsk-row.done .hsk-st{color:var(--good)}
+.hsk-row.now .hsk-l{color:var(--yue)}
+.hsk-row.now .hsk-st{color:var(--yue)}
 </style>
 </head>
 <body>
@@ -2739,6 +2751,16 @@ function planRing(pct, big, small, live){
       <circle cx="55" cy="55" r="${r}" class="pr-fill" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>
     <div class="pr-center"><b>${big}</b><span>${small}</span></div>`;
 }
+// Clears six-month plan progress (speaking log, missions, trial, nudges) and starts the clock today.
+// Words, flashcards and levels are kept.
+function planRestart(){
+  if (!confirm("Restart your six-month plan from today? Your speaking log, weekly missions, trial checklist and check-ins will be cleared. Your words and flashcards are kept.")) return;
+  S.plan = {};
+  planState();
+  save();
+  renderHsk(); renderCoach(); renderPlan(); renderTones();
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#planRestart")) planRestart(); });
 function renderPlan(){
   const box = $("planBox"); if (!box) return;
   const p = planState();
@@ -2772,6 +2794,7 @@ function renderPlan(){
   }
 
   box.innerHTML = `
+    <div class="btnrow" style="margin-bottom:10px"><button class="btn ghost" id="planRestart">↺ Restart my plan from today</button></div>
     <div class="pr-hero${planCelebrated && Date.now() - planCelebrated < 2500 ? " pr-pop" : ""}">
       <div class="pr-ringwrap">${planRing(pct(weekMin, PLAN_WEEK_MIN), weekMin, "of " + PLAN_WEEK_MIN + " min", running)}</div>
       <div class="pr-meta">
@@ -3238,10 +3261,46 @@ function renderNudge(){
   $("nudgeGo").onclick = () => openPlan(false);
   $("nudgeX").onclick = () => { p.nudgeDay = today(); save(); renderNudge(); };
 }
+// ---- HSK roadmap: level targets, with your progress as an estimate of vocabulary size ----
+// Cumulative word targets for the older HSK 1-6 levels. Check the official HSK site for the current version.
+const HSK_LEVELS = [
+  {n:1, words:150,  topic:"Greetings, numbers, family and food"},
+  {n:2, words:300,  topic:"Shopping, time, directions and daily life"},
+  {n:3, words:600,  topic:"Travel, hobbies and simple opinions"},
+  {n:4, words:1200, topic:"Work, study, plans and feelings"},
+  {n:5, words:2500, topic:"News, longer texts and abstract topics"},
+  {n:6, words:5000, topic:"Fluent discussion and specialist topics"}
+];
+function renderHsk(){
+  const box = $("hskBox"); if (!box) return;
+  const n = levelInfo().n;
+  const cur = HSK_LEVELS.find(h => n < h.words);
+  box.innerHTML = `<div class="pr-card hsk">
+      <div class="coach-title">HSK roadmap</div>
+      <p class="sub" style="margin:4px 0 10px">You have <b>${n}</b> words learned well. The app doesn't yet know each word's HSK level, so this shows your vocabulary size, not a test result.</p>
+      ${HSK_LEVELS.map(h => {
+        const done = n >= h.words, pct = Math.min(100, Math.round(100 * n / h.words));
+        const state = done ? "done" : (cur && cur.n === h.n ? "now" : "");
+        return `<div class="hsk-row ${state}">
+          <div class="hsk-l">HSK ${h.n}</div>
+          <div class="hsk-mid"><b>${h.words} words</b><span class="sub">${esc(h.topic)}</span>
+            <div class="plan-bar"><i style="width:${pct}%"></i></div></div>
+          <div class="hsk-st" aria-label="${done ? "Reached" : pct + " percent"}">${done ? "✓" : pct + "%"}</div>
+        </div>`;
+      }).join("")}
+      <div class="btnrow" style="margin-top:12px">
+        <button class="btn ghost" id="hskCards">🃏 Flashcards</button>
+        <button class="btn ghost" id="hskWords">📚 Words</button>
+      </div>
+      <p class="kid-note">Word targets follow the older HSK 1–6 counts. Check the official HSK site for the current version.</p>
+    </div>`;
+  $("hskCards").onclick = () => { closePlan(); revTab = "cards"; show("review"); };
+  $("hskWords").onclick = () => { closePlan(); show("words"); };
+}
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
-  renderCoach(); renderPlan(); renderTones();
+  renderHsk(); renderCoach(); renderPlan(); renderTones();
   if (scrollToTones) $("toneBox").scrollIntoView({block: "start"});
   else $("planScreen").scrollTop = 0;
 }
@@ -5435,6 +5494,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 </div>
 <div id="planScreen" class="rdr" hidden role="dialog" aria-label="My plan">
   <div class="rdr-top"><button class="btn ghost" id="planClose">‹ Home</button><span class="rdr-title">My plan</span><span></span></div>
+  <div id="hskBox" class="sixmo"></div>
   <div id="coachBox" class="sixmo"></div>
   <div id="planBox" class="sixmo"></div>
   <div id="toneBox" class="sixmo"></div>
