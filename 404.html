@@ -1247,16 +1247,24 @@ nav.tabs button .ico{font-size:20px}
     <button class="app" id="tileTalk"><span class="app-ico" style="--c:#1C7F56" aria-hidden="true">🗣</span><span class="app-lab">Talk</span></button>
     <button class="app" id="tileWrite"><span class="app-ico" style="--c:#2B6FC4" aria-hidden="true">✍️</span><span class="app-lab">Write</span></button>
     <button class="app" id="openReader"><span class="app-ico" style="--c:#8A5A2B" aria-hidden="true">📖</span><span class="app-lab">Read</span></button>
-    <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
     <button class="app" id="openCanto"><span class="app-ico" style="--c:#B3342B" aria-hidden="true">🈶</span><span class="app-lab">Cantonese</span></button>
     <button class="app" id="tilePen"><span class="app-ico" style="--c:#5B6E8C" aria-hidden="true">✏️</span><span class="app-lab">Pen</span></button>
     <button class="app" id="tilePlan"><span class="app-ico" style="--c:#2E8B7A" aria-hidden="true">🗓</span><span class="app-lab">My plan</span></button>
+    <button class="app" id="tileMore"><span class="app-ico" style="--c:#6B6B6B" aria-hidden="true">⋯</span><span class="app-lab">More</span></button>
+  </nav>
+</section>
+</section>
+
+<section class="view" id="v-more" aria-label="More">
+  <header class="topbar"><div><p class="eyebrow">Everything else</p><h1>More</h1></div></header>
+  <button class="backhome" data-home>‹ Home</button>
+  <nav class="apps" aria-label="More sections">
+    <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
     <button class="app" id="tileReview"><span class="app-ico" style="--c:#D08A2E" aria-hidden="true">🃏<i class="app-badge" id="badgeCards" hidden></i></span><span class="app-lab">Cards</span></button>
     <button class="app" id="tileWords"><span class="app-ico" style="--c:#5E7F3A" aria-hidden="true">📚</span><span class="app-lab">Words</span></button>
     <button class="app" id="tilePath"><span class="app-ico" style="--c:#4C6FA8" aria-hidden="true">🛤</span><span class="app-lab">Path</span></button>
     <button class="app" id="openKids"><span class="app-ico" style="--c:#E0829A" aria-hidden="true">🧒</span><span class="app-lab">Kids</span></button>
   </nav>
-</section>
 </section>
 
 <section class="view" id="v-talk" aria-label="Talk">
@@ -1676,7 +1684,7 @@ function listen(onText, onDone){
 // ---------- misc UI ----------
 let toastT;
 function toast(t){ const el=$("toast"); el.textContent=t; el.style.display="block"; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display="none",2200); }
-const VIEWS = ["home","talk","path","review","words","me"];
+const VIEWS = ["home","talk","path","review","words","me", "more"];
 function show(v){
   stopSpeech();
   for (const x of VIEWS) $("v-"+x).classList.toggle("on", x===v);
@@ -3572,7 +3580,8 @@ function renderHome(){
     tileReview: () => { revTab = "cards"; show("review"); },
     tileWords: () => show("words"),
     tilePath: () => show("path"),
-    tileMe: () => show("me")
+    tileMe: () => show("me"),
+    tileMore: () => show("more")
   };
   for (const [id, fn] of Object.entries(tileNav)) { const el = $(id); if (el) el.onclick = fn; }
 
