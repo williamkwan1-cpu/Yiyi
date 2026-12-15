@@ -36,9 +36,9 @@
   --faint:#9A9388;
 
   /* the one accent: a seal stamp */
-  --seal:#B3342B;
-  --seal-ink:#8E261F;
-  --seal-wash:#F8E6DF;
+  --seal:#C4531C;
+  --seal-ink:#9A3E12;
+  --seal-wash:#FBE7DA;
 
   /* tones — reserved for pinyin, never for chrome */
   --t1:#2B6FC4;
@@ -48,11 +48,11 @@
   --t5:#8A9099;
 
   /* the pairing: what you know / what you're learning */
-  --yue:#1C7F56;
-  --yue-wash:#E4F0EA;
+  --yue:#13806C;
+  --yue-wash:#DDF2EC;
   --put:#2B6FC4;
 
-  --good:#1C7F56;
+  --good:#13806C;
   --bad:#B4322A;
   --warn-bg:#F7EFDD;
   --warn-ink:#7A5312;
@@ -85,9 +85,9 @@
   --muted:#99A1A9;
   --faint:#79818A;
 
-  --seal:#E2695C;
-  --seal-ink:#F0998E;
-  --seal-wash:#33201E;
+  --seal:#F08A4B;
+  --seal-ink:#F5A97A;
+  --seal-wash:#3A2519;
 
   --t1:#72AAEC;
   --t2:#55C295;
@@ -95,11 +95,11 @@
   --t4:#E8A05A;
   --t5:#79818A;
 
-  --yue:#55C295;
-  --yue-wash:#172B23;
+  --yue:#4FD1B5;
+  --yue-wash:#14302A;
   --put:#72AAEC;
 
-  --good:#55C295;
+  --good:#4FD1B5;
   --bad:#E2695C;
   --warn-bg:#2E2614;
   --warn-ink:#E8C87E;
@@ -108,10 +108,10 @@
   color-scheme:dark;
   --paper:#15191D;--card:#1D2228;--sink:#242A31;--line:#2F363E;--hair:#232930;
   --ink:#E9E7E1;--muted:#99A1A9;--faint:#79818A;
-  --seal:#E2695C;--seal-ink:#F0998E;--seal-wash:#33201E;
+  --seal:#F08A4B;--seal-ink:#F5A97A;--seal-wash:#3A2519;
   --t1:#72AAEC;--t2:#55C295;--t3:#B48DF0;--t4:#E8A05A;--t5:#79818A;
-  --yue:#55C295;--yue-wash:#172B23;--put:#72AAEC;
-  --good:#55C295;--bad:#E2695C;--warn-bg:#2E2614;--warn-ink:#E8C87E;
+  --yue:#4FD1B5;--yue-wash:#14302A;--put:#72AAEC;
+  --good:#4FD1B5;--bad:#E2695C;--warn-bg:#2E2614;--warn-ink:#E8C87E;
 }
 
 /* ---------- base ---------- */
@@ -959,7 +959,7 @@ body{
 .todo button+button{border-top:1px solid var(--hair)}
 .bridge{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:22px 18px 20px}
 .btn{border-radius:14px}
-.btn.primary{background:linear-gradient(180deg,#C43B31,#A12A22);box-shadow:0 10px 20px -12px rgba(160,42,34,.85)}
+.btn.primary{background:linear-gradient(180deg,#D8662A,#B84E17);box-shadow:0 10px 20px -12px rgba(184,78,23,.85)}
 .btn.ghost{background:var(--card);box-shadow:var(--shadow)}
 .segbar{background:var(--sink);border-radius:14px;padding:4px}
 .segbar button[aria-selected="true"]{box-shadow:0 2px 8px -2px rgba(60,40,20,.25)}
@@ -978,7 +978,7 @@ nav.tabs button .ico{font-size:20px}
 /* the level hero */
 .lvl-hero{
   position:relative;overflow:hidden;margin-top:14px;border-radius:24px;padding:18px 18px 16px;color:#FFF8EE;
-  background:linear-gradient(145deg,#C8402F 0%,#9A2820 58%,#611a15 100%);
+  background:linear-gradient(145deg,#E07A38 0%,#C4531C 58%,#8A3712 100%);
   box-shadow:0 18px 36px -20px rgba(120,30,24,.75);
 }
 .lvl-hero::after{content:"";position:absolute;right:-50px;top:-60px;width:190px;height:190px;border-radius:50%;
@@ -1004,7 +1004,7 @@ nav.tabs button .ico{font-size:20px}
 .todo .go{color:var(--faint)}
 .todayline{margin-top:14px;font-size:14.5px}
 .meter{border-radius:8px;background:var(--sink);height:8px}
-.meter i{background:linear-gradient(90deg,#C43B31,#E0893A)}
+.meter i{background:linear-gradient(90deg,#D8662A,#F0A060)}
 
 /* six-month plan */
 .sixmo{margin:14px 0}
@@ -1030,7 +1030,7 @@ nav.tabs button .ico{font-size:20px}
 .sixmo .plan-row .btn.primary{flex:1 1 100%}
 
 /* six-month plan: visual layer */
-.pr-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#1C7F56 0%,#15654A 55%,#0E4B38 100%);color:#fff;border-radius:22px;padding:18px;box-shadow:0 12px 30px rgba(14,75,56,.28)}
+.pr-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#13806C 0%,#0F6657 55%,#0B4C41 100%);color:#fff;border-radius:22px;padding:18px;box-shadow:0 12px 30px rgba(14,75,56,.28)}
 .pr-hero::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(243,200,114,.25),transparent 70%);pointer-events:none}
 .pr-hero.pr-pop{animation:prPop .6s ease}
 .pr-ringwrap{position:relative;width:118px;height:118px;margin:0 auto}
@@ -1244,10 +1244,10 @@ nav.tabs button .ico{font-size:20px}
 
   <nav class="apps" aria-label="Sections">
     <button class="app" id="tilePractice"><span class="app-ico" style="--c:#C9552F" aria-hidden="true">🎯<i class="app-badge" id="badgeDue" hidden></i></span><span class="app-lab">Practice</span></button>
-    <button class="app" id="tileTalk"><span class="app-ico" style="--c:#1C7F56" aria-hidden="true">🗣</span><span class="app-lab">Talk</span></button>
+    <button class="app" id="tileTalk"><span class="app-ico" style="--c:#13806C" aria-hidden="true">🗣</span><span class="app-lab">Talk</span></button>
     <button class="app" id="tileWrite"><span class="app-ico" style="--c:#2B6FC4" aria-hidden="true">✍️</span><span class="app-lab">Write</span></button>
     <button class="app" id="openReader"><span class="app-ico" style="--c:#8A5A2B" aria-hidden="true">📖</span><span class="app-lab">Read</span></button>
-    <button class="app" id="openCanto"><span class="app-ico" style="--c:#B3342B" aria-hidden="true">🈶</span><span class="app-lab">Cantonese</span></button>
+    <button class="app" id="openCanto"><span class="app-ico" style="--c:#C8447A" aria-hidden="true">🈶</span><span class="app-lab">Cantonese</span></button>
     <button class="app" id="tilePen"><span class="app-ico" style="--c:#5B6E8C" aria-hidden="true">✏️</span><span class="app-lab">Pen</span></button>
     <button class="app" id="tilePlan"><span class="app-ico" style="--c:#2E8B7A" aria-hidden="true">🗓</span><span class="app-lab">My plan</span></button>
     <button class="app" id="tileMore"><span class="app-ico" style="--c:#6B6B6B" aria-hidden="true">⋯</span><span class="app-lab">More</span></button>
