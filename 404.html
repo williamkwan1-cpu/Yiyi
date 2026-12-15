@@ -1217,6 +1217,14 @@ nav.tabs button .ico{font-size:20px}
 .hsk-row.done .hsk-st{color:var(--good)}
 .hsk-row.now .hsk-l{color:var(--yue)}
 .hsk-row.now .hsk-st{color:var(--yue)}
+/* HSK mock tests */
+.mock-s{font-family:var(--han);font-size:26px;margin:10px 0;line-height:1.5}
+.mock-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.mock-o{font-size:18px;min-height:52px}
+.mock-o.ok{outline:2px solid #2f7d4f;outline-offset:-2px}
+.mock-o.no{outline:2px solid #b5523b;outline-offset:-2px}
+.mock-key{padding:10px 0;border-top:1px solid var(--hair)}
+.hsk-mock{margin-top:6px;width:100%}
 </style>
 </head>
 <body>
@@ -1353,6 +1361,8 @@ nav.tabs button .ico{font-size:20px}
   <h2>Your progress</h2>
   <p class="sub">Your words, levels and settings live on this phone. Save a backup now and then, so you can restore them on a new phone or after clearing the browser. Your key is not included.</p>
   <div class="btnrow"><button class="btn" id="bkExport">Save a backup</button><button class="btn ghost" id="bkImport">Restore from a backup</button></div>
+  <div class="btnrow" style="margin-top:8px"><button class="btn ghost" id="resetWords">Restart words and levels</button></div>
+  <p class="sub">Clears your learned words, flashcards, levels, memory practice and mock results. Your six-month plan, saved phrases and settings are kept.</p>
   <input type="file" id="bkFile" accept="application/json,.json" hidden>
   <p class="sub" style="margin-top:18px">Your key and your progress stay on this phone. Nothing leaves it except what you say to 依依, which goes to whichever service you picked.</p>
 </section>
@@ -3271,20 +3281,99 @@ const HSK_LEVELS = [
   {n:5, words:2500, topic:"News, longer texts and abstract topics"},
   {n:6, words:5000, topic:"Fluent discussion and specialist topics"}
 ];
+// ---- HSK mock tests: original practice questions written for this app (not official papers) ----
+// Each item: q = instruction, s = sentence with ___ (optional), o = four options, a = index of the correct option,
+// full = the complete correct sentence or word (read aloud), ex = explanation for the answer key.
+const MOCKS = {
+ 1: [
+  {q:"Fill in the blank", s:"我___中国人。", o:["是","有","很","吗"], a:0, full:"我是中国人。", ex:"是 links a subject to a noun: 我是中国人 means I am Chinese. 有 (have) and 很 (very) do not fit."},
+  {q:"Choose the best reply", s:"你好吗？— ___", o:["我很好。","不客气。","明天见。","一个人。"], a:0, full:"我很好。", ex:"你好吗 asks how someone is. 我很好 means I am fine."},
+  {q:"Choose the word for dad", s:"", o:["爸爸","上午","喝","漂亮"], a:0, full:"这是我的爸爸。", ex:"爸爸 (bàba) means dad. The others mean morning, drink and beautiful."},
+  {q:"What does 三 mean?", s:"", o:["three","four","nine","two"], a:0, full:"三", ex:"三 (sān) is three. 四 is four, 九 is nine, 二 is two."},
+  {q:"Fill in the blank", s:"我想喝___。", o:["水","书","门","椅子"], a:0, full:"我想喝水。", ex:"You drink 水 (water). 书 is a book, 门 a door, 椅子 a chair."},
+  {q:"Choose the word for today", s:"", o:["今天","明天","昨天","上午"], a:0, full:"今天很热。", ex:"今天 (jīntiān) means today. 明天 is tomorrow, 昨天 yesterday."},
+  {q:"Choose the word for school", s:"", o:["学校","医院","银行","商店"], a:0, full:"我去学校。", ex:"学校 (xuéxiào) means school. 医院 is hospital, 银行 bank, 商店 shop."},
+  {q:"Which pinyin is correct for 谢谢?", s:"", o:["xièxie","zàijiàn","bú kèqi","duìbuqǐ"], a:0, full:"谢谢你。", ex:"谢谢 (xièxie) means thank you. The others mean goodbye, you are welcome and sorry."}
+ ],
+ 2: [
+  {q:"Choose the measure word", s:"我想买一___苹果。", o:["个","本","张","件"], a:0, full:"我想买一个苹果。", ex:"个 is the general measure word, used for apples. 本 is for books, 张 for flat things, 件 for clothes and items."},
+  {q:"Choose the word meaning to be ill", s:"", o:["生病","生日","生气","生活"], a:0, full:"他生病了。", ex:"生病 (shēngbìng) means to be ill. 生日 is birthday, 生气 angry, 生活 life."},
+  {q:"Fill in the blank", s:"我___说汉语。", o:["会","了","对","又"], a:0, full:"我会说汉语。", ex:"会 shows a learned ability: 会说 means can speak. 了 marks a completed action, 对 means correct, 又 means again."},
+  {q:"Choose the word meaning cheap", s:"", o:["便宜","贵","远","近"], a:0, full:"这个很便宜。", ex:"便宜 (piányi) means cheap. 贵 is expensive, 远 far, 近 near."},
+  {q:"Choose the word meaning far", s:"", o:["远","近","快","慢"], a:0, full:"学校很远。", ex:"远 (yuǎn) means far. 近 is near, 快 fast, 慢 slow."},
+  {q:"Choose the word for last year", s:"", o:["去年","明年","今年","前年"], a:0, full:"我去年去了中国。", ex:"去年 means last year. 明年 is next year, 今年 this year, 前年 the year before last."},
+  {q:"Fill in the blank", s:"我___公司工作。", o:["在","是","有","去"], a:0, full:"我在公司工作。", ex:"在 + a place shows where something happens. 是 links nouns, 有 means have, 去 means go."},
+  {q:"Choose the word meaning to clean or tidy", s:"", o:["打扫","打开","打电话","打篮球"], a:0, full:"我们打扫房间。", ex:"打扫 (dǎsǎo) means to clean or tidy. 打开 is to open, 打电话 to make a call, 打篮球 to play basketball."}
+ ],
+ 3: [
+  {q:"Fill in the blank", s:"虽然天气很冷，___我们还是去爬山了。", o:["但是","因为","所以","如果"], a:0, full:"虽然天气很冷，但是我们还是去爬山了。", ex:"虽然 (although) is paired with 但是 (but) in the second part. 因为 (because) and 所以 (so) make a cause and result pair. 如果 means if."},
+  {q:"Fill in the blank", s:"因为下雨，___我们没去。", o:["所以","但是","虽然","然后"], a:0, full:"因为下雨，所以我们没去。", ex:"因为…所以… is the cause and result pattern: because it rained, so we did not go."},
+  {q:"Choose the word meaning to postpone", s:"", o:["推迟","推荐","推开","推动"], a:0, full:"会议推迟了。", ex:"推迟 (tuīchí) means to postpone. 推荐 is recommend, 推开 to push away, 推动 to drive forward."},
+  {q:"Choose the word meaning important", s:"", o:["重要","重复","重新","重量"], a:0, full:"这件事很重要。", ex:"重要 (zhòngyào) means important. 重复 is repeat, 重新 again, 重量 weight."},
+  {q:"Fill in the blank", s:"他把书___在桌子上。", o:["放","看","喝","听"], a:0, full:"他把书放在桌子上。", ex:"放 means to put. 看 is look or read, 喝 drink, 听 listen."},
+  {q:"Choose the word meaning nervous", s:"", o:["紧张","紧急","紧跟","紧密"], a:0, full:"我很紧张。", ex:"紧张 (jǐnzhāng) means nervous or tense. 紧急 is urgent, 紧跟 follow closely, 紧密 closely linked."},
+  {q:"Fill in the blank", s:"我___了三次，终于成功了。", o:["试","找","问","等"], a:0, full:"我试了三次，终于成功了。", ex:"试 means to try. 找 is look for, 问 ask, 等 wait."},
+  {q:"Choose the word meaning to dislike", s:"", o:["讨厌","喜欢","习惯","努力"], a:0, full:"我讨厌下雨。", ex:"讨厌 (tǎoyàn) means to dislike. 喜欢 is like, 习惯 be used to, 努力 make an effort."}
+ ],
+ 4: [
+  {q:"Fill in the blank", s:"他的经验很丰富，大家都很___他。", o:["佩服","佩戴","批评","报告"], a:0, full:"大家都很佩服他。", ex:"佩服 (pèifu) means to admire. 佩戴 is to wear a badge or jewellery, 批评 to criticise, 报告 to report."},
+  {q:"Choose the word meaning to complain", s:"", o:["抱怨","抱歉","报名","报道"], a:0, full:"他一直在抱怨。", ex:"抱怨 (bàoyuàn) means to complain. 抱歉 is to apologise, 报名 to sign up, 报道 a news report."},
+  {q:"Fill in the blank", s:"这个问题太___了，我一时想不出答案。", o:["复杂","简单","亲切","陌生"], a:0, full:"这个问题太复杂了。", ex:"复杂 (fùzá) means complicated. 简单 is simple, 亲切 warm and friendly, 陌生 unfamiliar."},
+  {q:"Choose the word meaning to adapt to", s:"", o:["适应","适合","适当","适用"], a:0, full:"他很快适应了新的生活。", ex:"适应 (shìyìng) means to adapt to a new situation. 适合 is suitable for, 适当 appropriate, 适用 applicable."},
+  {q:"Fill in the blank", s:"他___地说：“我明白了。”", o:["平静","平安","平时","平均"], a:0, full:"他平静地说：“我明白了。”", ex:"平静 (píngjìng) means calm. 平安 is safe, 平时 normally, 平均 average."},
+  {q:"Choose the word meaning to give up", s:"", o:["放弃","放松","放假","放心"], a:0, full:"我们不能放弃。", ex:"放弃 (fàngqì) means to give up. 放松 is relax, 放假 have a holiday, 放心 feel at ease."},
+  {q:"Fill in the blank", s:"这个方案基本___，我们再研究一下。", o:["可行","可能","可以","可怜"], a:0, full:"这个方案基本可行。", ex:"可行 (kěxíng) means feasible. 可能 is possible, 可以 can or may, 可怜 pitiful."},
+  {q:"Choose the word meaning to praise", s:"", o:["夸奖","夸张","夸耀","夸口"], a:0, full:"老师夸奖了他。", ex:"夸奖 (kuājiǎng) means to praise. 夸张 is exaggerated, 夸耀 to boast, 夸口 to brag."}
+ ],
+ 5: [
+  {q:"Choose the word", s:"这份报告写得很___，逻辑清楚，内容充实。", o:["严谨","严格","严重","严肃"], a:0, full:"这份报告写得很严谨。", ex:"严谨 (yánjǐn) means rigorous and careful. 严格 is strict, 严重 serious (as in a problem), 严肃 solemn in manner."},
+  {q:"Choose the word", s:"这个计划___可行，但执行起来很困难。", o:["理论上","理所当然","理解","理智"], a:0, full:"这个计划理论上可行。", ex:"理论上 means in theory. 理所当然 means a matter of course, 理解 understand, 理智 rational."},
+  {q:"Choose the word", s:"他___地解释了事情的经过。", o:["详细","仔细","细节","细心"], a:0, full:"他详细地解释了事情的经过。", ex:"详细 (xiángxì) means detailed, used for an explanation. 仔细 means careful when checking, 细节 is a noun meaning detail, 细心 means attentive."},
+  {q:"Choose the word", s:"这个消息让大家___不已。", o:["激动","感动","冲动","行动"], a:0, full:"这个消息让大家激动不已。", ex:"激动不已 means extremely excited. 感动 is touched, 冲动 impulsive, 行动 action."},
+  {q:"Fill in the blank", s:"社会的发展___于科技的进步。", o:["得益","得意","得分","得力"], a:0, full:"社会的发展得益于科技的进步。", ex:"得益于 means to benefit from. 得意 is proud, 得分 to score, 得力 capable."},
+  {q:"Choose the word", s:"这个问题让他很___，不知道该怎么办。", o:["为难","为了","为何","为主"], a:0, full:"这个问题让他很为难。", ex:"为难 (wéinán) means to be in a difficult position. 为了 is in order to, 为何 why, 为主 mainly."},
+  {q:"Choose the word meaning modest", s:"", o:["谦虚","骄傲","自信","认真"], a:0, full:"他很谦虚。", ex:"谦虚 (qiānxū) means modest. 骄傲 is proud or arrogant, 自信 confident, 认真 earnest."},
+  {q:"Choose the word", s:"这个问题涉及很多方面，需要___考虑。", o:["全面","全部","完全","整体"], a:0, full:"需要全面考虑。", ex:"全面考虑 means to consider comprehensively. 全部 is all of, 完全 completely, 整体 as a whole."}
+ ],
+ 6: [
+  {q:"Fill in the blank", s:"他对工作一丝不苟，连一个细节都___。", o:["不放过","不放弃","放不下","不放心"], a:0, full:"他对工作一丝不苟，连一个细节都不放过。", ex:"不放过 means not to let slide. 不放弃 is not give up, 放不下 cannot let go, 不放心 not at ease."},
+  {q:"Choose the word meaning extraordinary", s:"", o:["非凡","平凡","凡是","非常"], a:0, full:"他的成就非凡。", ex:"非凡 (fēifán) means extraordinary. 平凡 is ordinary (the opposite), 凡是 every or all that, 非常 very."},
+  {q:"Choose the word meaning to fulfil a promise", s:"", o:["履行","履历","履带","履新"], a:0, full:"他履行了诺言。", ex:"履行 (lǚxíng) means to carry out or fulfil. 履历 is a résumé, 履带 a caterpillar track, 履新 to take up a new post."},
+  {q:"Fill in the blank", s:"这种现象___普遍，已引起社会的关注。", o:["日益","日后","日常","日期"], a:0, full:"这种现象日益普遍。", ex:"日益 means increasingly, day by day. 日后 is later on, 日常 daily, 日期 date."},
+  {q:"Fill in the blank", s:"这种说法___片面。", o:["未免","未必","未来","未曾"], a:0, full:"这种说法未免太片面了。", ex:"未免 plus an adjective means a bit too. 未必 means not necessarily, 未来 future, 未曾 never before."},
+  {q:"Choose the word meaning to hesitate", s:"", o:["犹豫","犹如","尤其","由于"], a:0, full:"他犹豫了很久。", ex:"犹豫 (yóuyù) means to hesitate. 犹如 means as if, 尤其 especially, 由于 because of."},
+  {q:"Fill in the blank", s:"事情发展到这一步，已经___挽回。", o:["无法","无效","无限","无疑"], a:0, full:"事情已经无法挽回。", ex:"无法 plus a verb means unable to. 无效 is invalid, 无限 infinite, 无疑 undoubtedly."},
+  {q:"Choose the word meaning to attach importance to", s:"", o:["重视","轻视","忽视","漠视"], a:0, full:"政府很重视教育。", ex:"重视 (zhòngshì) means to attach importance to. The other three all mean to neglect or look down on."}
+ ]
+};
+
+// First month in the six-month plan whose word target reaches this count (0 if beyond month 6).
+function hskPlanMonth(words){
+  for (let i = 0; i < PLAN_MONTH_WORDS.length; i++) if (PLAN_MONTH_WORDS[i] >= words) return i + 1;
+  return 0;
+}
 function renderHsk(){
   const box = $("hskBox"); if (!box) return;
   const n = levelInfo().n;
   const cur = HSK_LEVELS.find(h => n < h.words);
+  const top = HSK_LEVELS.filter(h => h.words <= PLAN_MONTH_WORDS[PLAN_MONTH_WORDS.length - 1]).pop();
   box.innerHTML = `<div class="pr-card hsk">
       <div class="coach-title">HSK roadmap</div>
-      <p class="sub" style="margin:4px 0 10px">You have <b>${n}</b> words learned well. The app doesn't yet know each word's HSK level, so this shows your vocabulary size, not a test result.</p>
+      <p class="sub" style="margin:4px 0 6px">You have <b>${n}</b> words learned well. The app doesn't yet tag each word's HSK level, so this shows vocabulary size, not a test result.</p>
+      <p class="sub" style="margin:0 0 10px">If you meet each month's word target in your six-month plan, you reach about <b>HSK ${top ? top.n : 0}</b> by month 6.</p>
       ${HSK_LEVELS.map(h => {
         const done = n >= h.words, pct = Math.min(100, Math.round(100 * n / h.words));
         const state = done ? "done" : (cur && cur.n === h.n ? "now" : "");
+        const m = hskPlanMonth(h.words);
+        const when = m ? `Plan: by month ${m}` : "Plan: beyond six months";
+        const mk = S.mock && S.mock[h.n];
+        const last = mk ? `Last mock ${mk.s} of ${mk.t}` : "No mock yet";
         return `<div class="hsk-row ${state}">
           <div class="hsk-l">HSK ${h.n}</div>
           <div class="hsk-mid"><b>${h.words} words</b><span class="sub">${esc(h.topic)}</span>
-            <div class="plan-bar"><i style="width:${pct}%"></i></div></div>
+            <span class="sub">${when} · ${last}</span>
+            <div class="plan-bar"><i style="width:${pct}%"></i></div>
+            <button class="btn ghost hsk-mock" data-mock="${h.n}">📝 Mock test (${MOCKS[h.n].length} questions)</button></div>
           <div class="hsk-st" aria-label="${done ? "Reached" : pct + " percent"}">${done ? "✓" : pct + "%"}</div>
         </div>`;
       }).join("")}
@@ -3292,11 +3381,104 @@ function renderHsk(){
         <button class="btn ghost" id="hskCards">🃏 Flashcards</button>
         <button class="btn ghost" id="hskWords">📚 Words</button>
       </div>
-      <p class="kid-note">Word targets follow the older HSK 1–6 counts. Check the official HSK site for the current version.</p>
+      <p class="kid-note">These mock questions are original practice written for this app. They are not official HSK papers. Word targets follow the older HSK 1–6 counts; check the official HSK site for the current version.</p>
     </div>`;
   $("hskCards").onclick = () => { closePlan(); revTab = "cards"; show("review"); };
   $("hskWords").onclick = () => { closePlan(); show("words"); };
+  box.querySelectorAll("[data-mock]").forEach(b => b.onclick = () => openMock(+b.dataset.mock));
 }
+
+// ---- mock test engine ----
+let mockS = null;
+function shuffleOpts(it){
+  const order = it.o.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return {...it, o: order.map(k => it.o[k]), a: order.indexOf(it.a)};
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#mockClose")) closeMock(); });
+function openMock(lv){
+  $("planScreen").hidden = true;
+  mockS = {lv, i: 0, picked: null, right: 0, key: [], items: MOCKS[lv].map(shuffleOpts)};
+  $("mockScreen").hidden = false;
+  renderMock();
+}
+function closeMock(){
+  $("mockScreen").hidden = true;
+  openPlan(false);
+}
+function renderMock(){
+  const box = $("mockBody"); if (!box || !mockS) return;
+  const items = mockS.items;
+  if (mockS.i >= items.length) return renderMockDone();
+  const it = items[mockS.i];
+  const answered = mockS.picked !== null;
+  const pct = Math.round(100 * mockS.i / items.length);
+  box.innerHTML = `<div class="plan-bar"><i style="width:${pct}%"></i></div>
+    <p class="sub">HSK ${mockS.lv} · question ${mockS.i + 1} of ${items.length}</p>
+    <div class="pr-card">
+      <p class="sub">${esc(it.q)}</p>
+      ${it.s ? `<div class="mock-s">${esc(it.s)}</div>` : ""}
+      <div class="mock-opts">${it.o.map((o, j) => {
+        let cls = "btn ghost mock-o";
+        if (answered && j === it.a) cls += " ok";
+        if (answered && j === mockS.picked && j !== it.a) cls += " no";
+        return `<button class="${cls}" data-j="${j}" ${answered ? "disabled" : ""}>${esc(o)}</button>`;
+      }).join("")}</div>
+      <div id="mockFb">${answered ? `<p class="note"><b>${mockS.picked === it.a ? "Correct." : "Not quite."}</b> ${esc(it.ex)}</p>` : ""}</div>
+    </div>
+    <div class="btnrow">
+      <button class="btn ghost" id="mockHear">🔊 Hear</button>
+      ${answered ? `<button class="btn primary" id="mockNext">${mockS.i + 1 < items.length ? "Next" : "See my score"}</button>` : ""}
+    </div>`;
+  box.querySelectorAll(".mock-o").forEach(b => b.onclick = () => {
+    if (mockS.picked !== null) return;
+    const j = +b.dataset.j;
+    mockS.picked = j;
+    if (j === it.a) mockS.right++;
+    mockS.key.push({picked: j});
+    renderMock();
+    speak(it.full, "m");
+  });
+  $("mockHear").onclick = () => speak(it.full, "m");
+  const nx = $("mockNext");
+  if (nx) nx.onclick = () => { mockS.i++; mockS.picked = null; renderMock(); };
+}
+function mockSave(lv, score, total){
+  S.mock = S.mock || {};
+  S.mock[lv] = {d: today(), s: score, t: total};
+  save();
+}
+function renderMockDone(){
+  const box = $("mockBody");
+  const items = mockS.items, sc = mockS.right, t = items.length;
+  mockSave(mockS.lv, sc, t);
+  const msg = sc === t ? "Every answer correct. Well done."
+    : sc >= t * 0.75 ? "Good work. Read the answer key for the ones you missed."
+    : "Keep going. Read the answer key, then try again in a day or two.";
+  box.innerHTML = `<div class="pr-card">
+      <div class="coach-title">HSK ${mockS.lv} mock: ${sc} of ${t}</div>
+      <p class="sub">${msg}</p>
+      <div class="btnrow"><button class="btn primary" id="mockAgain">Try again</button><button class="btn ghost" id="mockBack">Back to My plan</button></div>
+      <div class="coach-title" style="margin-top:14px">Answer key</div>
+      ${items.map((it, i) => {
+        const p = mockS.key[i].picked, ok = p === it.a;
+        return `<div class="mock-key">
+          <b>${i + 1}. ${ok ? "✓" : "✗"} ${esc(it.o[it.a])}</b>${ok ? "" : ` <span class="sub">(you chose ${esc(it.o[p])})</span>`}
+          <p class="sub" style="margin:4px 0">${esc(it.ex)}</p>
+          <button class="btn ghost" data-k="${i}">🔊 ${esc(it.full)}</button>
+        </div>`;
+      }).join("")}
+    </div>`;
+  $("mockAgain").onclick = () => openMock(mockS.lv);
+  $("mockBack").onclick = () => closeMock();
+  box.querySelectorAll("[data-k]").forEach(b => b.onclick = () => speak(items[+b.dataset.k].full, "m"));
+}
+function resetWords(){
+  if (!confirm("Restart words and levels? Your learned words, flashcards, levels, memory practice and mock results will be cleared. Your plan and saved phrases are kept.")) return;
+  S.srs = {}; S.vocab = {}; delete S.lvl; S.cr = {}; S.mem = {}; S.mock = {};
+  save(); renderHome(); renderHsk(); toast("Words and levels restarted.");
+}
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#resetWords")) resetWords(); });
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
@@ -5498,6 +5680,10 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
   <div id="coachBox" class="sixmo"></div>
   <div id="planBox" class="sixmo"></div>
   <div id="toneBox" class="sixmo"></div>
+</div>
+<div id="mockScreen" class="rdr" hidden role="dialog" aria-label="HSK mock test">
+  <div class="rdr-top"><button class="btn ghost" id="mockClose">‹ My plan</button><span class="rdr-title">Mock test</span><span></span></div>
+  <div id="mockBody" class="sixmo"></div>
 </div>
 <div id="kids" class="rdr" hidden role="dialog" aria-label="Kids corner">
   <div class="rdr-top"><button class="btn ghost" id="kidsGrown">🔒 Grown-ups</button><span class="rdr-title">Kids corner</span><span></span></div>
