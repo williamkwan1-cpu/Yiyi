@@ -1237,6 +1237,18 @@ nav.tabs button .ico{font-size:20px}
 .amb-py{font-size:24px;margin-top:6px;opacity:.85}
 .amb-en{font-size:18px;margin-top:10px;opacity:.7;max-width:28ch}
 .amb-grade{margin-top:12px}
+.amb-listen{font-size:72px;line-height:1.2}
+.amb-hint{color:inherit;opacity:.8;margin:6px 0 0}
+.amb-opts{display:grid;gap:8px;width:100%;max-width:360px;margin-top:16px}
+.amb-opt{padding:12px;border-radius:12px;border:1px solid #5a5246;background:#241f18;color:#f5efe2;font-size:16px;text-align:left;cursor:pointer;font-family:inherit}
+.amb-opt.right{background:#13806C;border-color:#13806C}
+.amb-opt.wrong{background:#8a2a2a;border-color:#8a2a2a}
+.amb-result{margin:12px 0 0;min-height:1.4em;font-size:17px}
+.amb-next{margin-top:12px}
+.paste-list{margin-top:12px;display:grid;gap:8px}
+.paste-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #d9cfbf;border-radius:12px;cursor:pointer}
+.paste-row .han{font-size:26px;min-width:2em}
+.paste-row small{opacity:.75}
 </style>
 </head>
 <body>
@@ -1274,6 +1286,7 @@ nav.tabs button .ico{font-size:20px}
     <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
     <button class="app" id="tileAmbient"><span class="app-ico" style="--c:#2B2B2B" aria-hidden="true">字</span><span class="app-lab">Ambient</span></button>
     <button class="app" id="tileParts"><span class="app-ico" style="--c:#2F6DB5" aria-hidden="true">部</span><span class="app-lab">Parts</span></button>
+    <button class="app" id="tilePaste"><span class="app-ico" style="--c:#7A5C9E" aria-hidden="true">📝</span><span class="app-lab">Paste</span></button>
     <button class="app" id="tileReview"><span class="app-ico" style="--c:#D08A2E" aria-hidden="true">🃏<i class="app-badge" id="badgeCards" hidden></i></span><span class="app-lab">Cards</span></button>
     <button class="app" id="tileWords"><span class="app-ico" style="--c:#5E7F3A" aria-hidden="true">📚</span><span class="app-lab">Words</span></button>
     <button class="app" id="tilePath"><span class="app-ico" style="--c:#4C6FA8" aria-hidden="true">🛤</span><span class="app-lab">Path</span></button>
@@ -1287,19 +1300,28 @@ nav.tabs button .ico{font-size:20px}
   <input id="partsQ" type="search" placeholder="Type a character, e.g. 经" aria-label="Character to break down" style="width:100%;margin:8px 0">
   <div id="partsOut"><p class="sub">Type one or more Chinese characters to see how each is built from smaller parts.</p></div>
 </section>
+<section class="view" id="v-paste" aria-label="Paste text">
+  <header class="topbar"><div><p class="eyebrow">Learn from what you read</p><h1>Paste text</h1></div></header>
+  <button class="backhome" data-home>‹ Home</button>
+  <p class="sub">Paste an article, a message or lyrics. The app finds the words you don't have in your cards yet, so you can save them.</p>
+  <textarea id="pasteIn" rows="6" placeholder="Paste Chinese text here" aria-label="Chinese text to scan" style="width:100%;font-family:var(--han);font-size:18px"></textarea>
+  <div class="btnrow"><button class="btn primary" id="pasteGo">Find new words</button></div>
+  <div id="pasteOut"></div>
+</section>
 <section class="view" id="v-ambient" aria-label="Ambient hanzi">
   <button class="backhome" data-home>‹ Home</button>
   <div class="amb-speed" role="group" aria-label="Seconds per character">
     <button class="chip" data-secs="10">10 s</button><button class="chip on" data-secs="15">15 s</button><button class="chip" data-secs="30">30 s</button>
     <button class="chip" id="ambPlay">Pause</button>
+    <button class="chip" id="ambMode">Listen mode</button>
   </div>
   <div id="ambStage" class="amb-stage" aria-live="polite"></div>
-  <div class="btnrow amb-grade">
+  <div class="btnrow amb-grade" id="ambGrade">
     <button class="btn ghost" id="ambHard">Hard</button>
     <button class="btn ghost" id="ambSkip">Skip</button>
     <button class="btn primary" id="ambKnown">Known</button>
   </div>
-  <p class="sub">Words come from your due reviews, then new words. Tap the character to hear it. Known counts as an easy review, Hard brings it back sooner, and Skip moves on without changing anything. Keep the screen on while you learn.</p>
+  <p class="sub">Words come from your due reviews, then new words. Tap the character to hear it. Known counts as an easy review, Hard brings it back sooner, and Skip moves on without changing anything. Listen mode plays each word and asks you to pick its meaning. Keep the screen on while you learn.</p>
 </section>
 <section class="view" id="v-talk" aria-label="Talk">
   <button class="backhome" data-home>‹ Home</button>
@@ -1728,7 +1750,7 @@ function listen(onText, onDone){
 // ---------- misc UI ----------
 let toastT;
 function toast(t){ const el=$("toast"); el.textContent=t; el.style.display="block"; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display="none",2200); }
-const VIEWS = ["home","talk","path","review","words","me", "more", "parts", "ambient"];
+const VIEWS = ["home","talk","path","review","words","me", "more", "parts", "ambient", "paste"];
 function show(v){
   stopSpeech();
   if (v !== "ambient" && typeof ambLeave === "function") ambLeave();
@@ -3516,7 +3538,7 @@ function renderParts(){
 }
 document.addEventListener("input", e => { if (e.target && e.target.id === "partsQ") renderParts(); });
 // ---- Ambient hanzi: one character at a time from your queue, for a phone on a stand ----
-const AMB = {queue: [], i: 0, timer: null, secs: 15, playing: true, wake: null};
+const AMB = {queue: [], i: 0, timer: null, secs: 15, playing: true, wake: null, mode: "read", quiz: null};
 function ambQueue(){
   const seen = new Set(), out = [];
   for (const r of [...dueList(), ...newList(60)]) if (BYRANK.has(r) && !seen.has(r)) { seen.add(r); out.push(r); }
@@ -3525,13 +3547,55 @@ function ambQueue(){
 function ambCur(){ return AMB.queue.length ? BYRANK.get(AMB.queue[AMB.i]) : null; }
 function ambShow(){
   const st = $("ambStage"), w = ambCur();
-  if (!w){ st.innerHTML = `<p class="sub">No words to show yet. Learn a few words first.</p>`; return; }
+  if (!w){ st.innerHTML = `<p class="sub">No words to show yet. Learn a few words first.</p>`; st.onclick = null; return; }
+  if (AMB.mode === "listen") return ambShowQuiz(w);
   st.innerHTML = `<div class="amb-han han">${esc(w.s)}</div><div class="amb-py">${esc(w.py)}</div><div class="amb-en">${esc((w.m || "").split(";").slice(0,2).map(x => x.replace(/\(.*?\)/g, "").trim()).filter(Boolean).join("; ").slice(0, 60))}</div>`;
   st.onclick = () => speak(w.s, "m");
 }
-function ambNext(){ if (AMB.queue.length) AMB.i = (AMB.i + 1) % AMB.queue.length; ambShow(); }
+// Listen mode: plain glosses only, the same filter the mock tests use
+const PLAIN_POOL = (() => { let pool = null; return () => pool || (pool = W.filter(x => { const g = glossOf(x); return g && g.length <= 30 && !/[:?()!]/.test(g); })); })();
+function ambQuiz(w){
+  const correct = glossOf(w), seen = new Set([correct]), others = [];
+  if (!correct) return {opts: [], a: -1};
+  const pool = PLAIN_POOL();
+  for (let k = 0; k < 300 && others.length < 3; k++){
+    const x = pool[Math.floor(Math.random() * pool.length)];
+    const g = glossOf(x);
+    if (x.rank === w.rank || seen.has(g)) continue;
+    seen.add(g); others.push(g);
+  }
+  const opts = [correct, ...others].sort(() => Math.random() - 0.5);
+  return {opts, a: opts.indexOf(correct)};
+}
+function ambShowQuiz(w){
+  const st = $("ambStage");
+  if (!AMB.quiz || AMB.quiz.w !== w.rank) AMB.quiz = {w: w.rank, ...ambQuiz(w), done: false};
+  const q = AMB.quiz, has = q.opts.length > 0;
+  const opts = q.opts.map((o, i) => `<button class="amb-opt" data-opt="${i}">${esc(o)}</button>`).join("");
+  st.innerHTML = `<div class="amb-listen" aria-hidden="true">🔊</div>`
+    + `<p class="sub amb-hint">${has ? "Tap to hear it, then choose its meaning" : "Tap to hear it"}</p>`
+    + `<div class="amb-opts">${opts}</div>`
+    + `<p class="amb-result" aria-live="polite">${has ? "" : esc(w.s + " has no short meaning to test.")}</p>`
+    + `<button class="btn primary amb-next" data-amb-next style="display:${has ? "none" : ""}">Next ›</button>`;
+  st.onclick = e => { if (!e.target.closest("[data-opt],[data-amb-next]")) speak(w.s, "m"); };
+  speak(w.s, "m");
+}
+function ambPick(i){
+  const q = AMB.quiz, w = ambCur(), st = $("ambStage");
+  if (!q || !w || q.done) return;
+  q.done = true;
+  const ok = i === q.a;
+  st.querySelectorAll(".amb-opt").forEach((b, k) => {
+    b.disabled = true;
+    if (k === q.a) b.classList.add("right"); else if (k === i) b.classList.add("wrong");
+  });
+  st.querySelector(".amb-result").textContent = ok ? "Right" : `Not quite. It means: ${q.opts[q.a]}`;
+  grade(w.rank, ok ? "good" : "hard"); save();
+  st.querySelector("[data-amb-next]").style.display = "";
+}
 function ambStop(){ clearInterval(AMB.timer); AMB.timer = null; }
-function ambStart(){ ambStop(); if (AMB.playing && AMB.queue.length) AMB.timer = setInterval(ambNext, AMB.secs * 1000); }
+function ambStart(){ ambStop(); if (AMB.mode === "read" && AMB.playing && AMB.queue.length) AMB.timer = setInterval(ambNext, AMB.secs * 1000); }
+function ambNext(){ if (AMB.queue.length) AMB.i = (AMB.i + 1) % AMB.queue.length; AMB.quiz = null; ambShow(); }
 async function ambWake(on){
   try {
     if (on && "wakeLock" in navigator && !AMB.wake) AMB.wake = await navigator.wakeLock.request("screen");
@@ -3544,15 +3608,25 @@ function ambGrade(g){
   if (w && g) { grade(w.rank, g); save(); }
   ambNext(); ambStart();
 }
+function ambSetMode(m){
+  AMB.mode = m; AMB.quiz = null;
+  const read = m === "read";
+  $("ambMode").textContent = read ? "Listen mode" : "Read mode";
+  $("ambPlay").style.display = read ? "" : "none";
+  $("ambGrade").style.display = read ? "" : "none";
+  document.querySelectorAll("[data-secs]").forEach(b => b.style.display = read ? "" : "none");
+  ambShow(); ambStart();
+}
 function ambOpen(){
-  AMB.queue = ambQueue(); AMB.i = 0;
+  AMB.queue = ambQueue(); AMB.i = 0; AMB.quiz = null;
   show("ambient");
-  ambShow(); ambStart(); ambWake(true);
+  ambWake(true);
   document.querySelectorAll("[data-secs]").forEach(b => b.classList.toggle("on", +b.dataset.secs === AMB.secs));
   $("ambPlay").textContent = AMB.playing ? "Pause" : "Play";
+  ambSetMode(AMB.mode);
 }
 document.addEventListener("click", e => {
-  const t = e.target.closest ? e.target.closest("[data-secs],#ambPlay,#ambHard,#ambSkip,#ambKnown") : null;
+  const t = e.target.closest ? e.target.closest("[data-secs],#ambPlay,#ambMode,#ambHard,#ambSkip,#ambKnown") : null;
   if (!t) return;
   if (t.dataset.secs) {
     AMB.secs = +t.dataset.secs;
@@ -3560,9 +3634,71 @@ document.addEventListener("click", e => {
     ambStart();
   } else if (t.id === "ambPlay") {
     AMB.playing = !AMB.playing; t.textContent = AMB.playing ? "Pause" : "Play"; ambStart();
-  } else if (t.id === "ambHard") ambGrade("hard");
+  } else if (t.id === "ambMode") ambSetMode(AMB.mode === "read" ? "listen" : "read");
+  else if (t.id === "ambHard") ambGrade("hard");
   else if (t.id === "ambSkip") ambGrade(null);
   else if (t.id === "ambKnown") ambGrade("easy");
+});
+// Quiz buttons live inside the stage; handle them here so the stage's tap-to-hear does not fire
+document.addEventListener("click", e => {
+  const st = $("ambStage");
+  const o = e.target.closest ? e.target.closest("[data-opt]") : null;
+  if (o && st && st.contains(o)) { ambPick(+o.dataset.opt); return; }
+  const n = e.target.closest ? e.target.closest("[data-amb-next]") : null;
+  if (n && st && st.contains(n)) { ambNext(); ambStart(); }
+});
+
+// ---- Paste text: find the words in a passage that are not in your cards yet ----
+let SMAP = null;
+function smap(){
+  if (SMAP) return SMAP;
+  SMAP = new Map();
+  for (const w of [...W].sort((a, b) => a.rank - b.rank)) if (!SMAP.has(w.s)) SMAP.set(w.s, w);
+  return SMAP;
+}
+function pasteScan(text){
+  const m = smap(), chars = [...text], found = [], seen = new Set();
+  let unknown = 0;
+  for (let i = 0; i < chars.length; ){
+    if (!(chars[i] >= "\u4e00" && chars[i] <= "\u9fff")) { i++; continue; }
+    let hit = null, len = 0;
+    for (let L = Math.min(6, chars.length - i); L >= 1; L--){
+      const w = m.get(chars.slice(i, i + L).join(""));
+      if (w){ hit = w; len = L; break; }
+    }
+    if (hit){ if (!seen.has(hit.rank)){ seen.add(hit.rank); found.push(hit); } i += len; }
+    else { unknown++; i++; }
+  }
+  return {found, unknown};
+}
+function pasteGo(){
+  const text = $("pasteIn").value.trim(), out = $("pasteOut");
+  if (!text){ out.innerHTML = `<p class="sub">Paste some Chinese first.</p>`; return; }
+  const {found, unknown} = pasteScan(text);
+  const fresh = found.filter(w => !S.srs[w.rank] && !S.vocab[w.rank]);
+  const have = found.length - fresh.length;
+  const note = unknown ? ` ${unknown} character${unknown === 1 ? "" : "s"} did not match a dictionary word.` : "";
+  if (!fresh.length){
+    out.innerHTML = `<p class="sub">No new words found${have ? `. You already have the ${have} word${have === 1 ? "" : "s"} in this text` : ""}.${note}</p>`;
+    return;
+  }
+  out.innerHTML = `<p class="sub">${fresh.length} new word${fresh.length === 1 ? "" : "s"} found${have ? `, and you already have ${have}` : ""}. Tick the ones to save.${note}</p>`
+    + `<div class="paste-list">${fresh.map(w => `<label class="paste-row"><input type="checkbox" data-paste="${w.rank}" checked><span class="han">${esc(w.s)}</span><span><b>${esc(w.py)}</b><br><small>${esc(glossOf(w))}</small></span></label>`).join("")}</div>`
+    + `<div class="btnrow"><button class="btn primary" id="pasteSave">Save selected to Cards</button></div>`;
+}
+function pasteSave(){
+  const boxes = [...document.querySelectorAll("[data-paste]:checked")];
+  if (!boxes.length){ toast("Nothing selected"); return; }
+  const t = today();
+  for (const b of boxes) S.vocab[+b.dataset.paste] = t;
+  save();
+  toast(`Saved ${boxes.length} word${boxes.length === 1 ? "" : "s"} to Cards`);
+  pasteGo();
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest) return;
+  if (e.target.closest("#pasteGo")) pasteGo();
+  else if (e.target.closest("#pasteSave")) pasteSave();
 });
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
@@ -3595,7 +3731,8 @@ function renderHome(){
     tileMe: () => show("me"),
     tileMore: () => show("more"),
     tileParts: () => show("parts"),
-    tileAmbient: () => ambOpen()
+    tileAmbient: () => ambOpen(),
+    tilePaste: () => { $("pasteOut").innerHTML = ""; show("paste"); }
   };
   for (const [id, fn] of Object.entries(tileNav)) { const el = $(id); if (el) el.onclick = fn; }
 
