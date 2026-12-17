@@ -1278,6 +1278,14 @@ nav.tabs button .ico{font-size:20px}
 .fun-tile.sel{border:2px solid var(--seal,#C4531C)}
 .fun-tile.done{background:#13806C;color:#fff;border-color:#13806C;opacity:.85}
 .fun-tile.wrong{background:#f4d6d6;border-color:#c0392b}
+/* Motion: the mascot bobs, bubbles pop in one after another, reduced-motion users get none */
+@keyframes funBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes funPop{0%{opacity:0;transform:scale(.85) translateY(6px)}100%{opacity:1;transform:none}}
+.fun-mascot .mascot-svg,.mascot-art .mascot-svg{animation:funBob 2.6s ease-in-out infinite}
+.fun-line{animation:funPop .35s ease both}
+.fun-line:nth-child(2){animation-delay:.12s}.fun-line:nth-child(3){animation-delay:.24s}.fun-line:nth-child(4){animation-delay:.36s}
+.fun-tile{transition:transform .12s ease,background .2s ease}
+@media (prefers-reduced-motion: reduce){ .fun-mascot .mascot-svg,.mascot-art .mascot-svg,.fun-line{animation:none} }
 .fun-tile.right{background:#13806C;color:#fff;border-color:#13806C}
 .fun-emoji{font-size:48px;min-height:96px}
 .fun-pics{grid-template-columns:1fr 1fr}
