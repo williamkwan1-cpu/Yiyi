@@ -1278,6 +1278,17 @@ nav.tabs button .ico{font-size:20px}
 .fun-tile.sel{border:2px solid var(--seal,#C4531C)}
 .fun-tile.done{background:#13806C;color:#fff;border-color:#13806C;opacity:.85}
 .fun-tile.wrong{background:#f4d6d6;border-color:#c0392b}
+.fun-tile.right{background:#13806C;color:#fff;border-color:#13806C}
+.fun-emoji{font-size:48px;min-height:96px}
+.fun-pics{grid-template-columns:1fr 1fr}
+.fun-result{font-size:18px;margin:12px 0 0}
+.fun-pic{display:block;font-size:34px;margin-bottom:4px}
+body.playful .btn{border-radius:999px}
+body.playful .fun-card,body.playful .fun-bub,body.playful .fun-tile,body.playful .mascot-card,body.playful .fun-gloss{border-radius:24px}
+body.playful .app-ico{transform:rotate(-3deg)}
+body.playful .app:nth-child(3n+2) .app-ico{transform:rotate(3deg)}
+body.playful .app:active .app-ico{transform:scale(.92)}
+body.playful .fun-tile:active{transform:scale(.96)}
 </style>
 </head>
 <body>
@@ -1341,6 +1352,7 @@ nav.tabs button .ico{font-size:20px}
   <div id="funMenu">
     <div class="fun-cards">
       <button class="fun-card" id="funGoScenes"><b>Dialogues</b><span class="sub">Short conversations. Tap a bubble to hear it, and tap a word to learn it.</span></button>
+      <button class="fun-card" id="funGoPic"><b>Picture game</b><span class="sub">Listen to a word, then tap its picture.</span></button>
       <button class="fun-card" id="funGoMatch"><b>Match game</b><span class="sub">Pair five characters with their meanings.</span></button>
     </div>
     <h2>Your rewards</h2>
@@ -1349,6 +1361,7 @@ nav.tabs button .ico{font-size:20px}
   </div>
   <div id="funScenes" hidden></div>
   <div id="funMatch" hidden></div>
+  <div id="funPic" hidden></div>
 </section>
 <section class="view" id="v-paste" aria-label="Paste text">
   <header class="topbar"><div><p class="eyebrow">Learn from what you read</p><h1>Paste text</h1></div></header>
@@ -1476,6 +1489,8 @@ nav.tabs button .ico{font-size:20px}
     <select id="set-auto"><option value="both">Mandarin then Cantonese</option><option value="m">Mandarin only</option><option value="off">Off</option></select></div>
   <div class="field"><label for="set-rate">Speaking speed</label>
     <select id="set-rate"><option value="0.7">Slow</option><option value="0.85">Relaxed</option><option value="1">Normal</option></select></div>
+  <div class="field"><label for="set-fun">Look and sound</label>
+    <select id="set-fun"><option value="calm">Calm</option><option value="playful">Playful: brighter, with sounds</option></select></div>
   <h2>依依’s connection</h2>
   <div id="keyBox"></div>
   <p class="sub" id="saveState"></p>
@@ -3673,7 +3688,7 @@ function ambPick(i){
     if (k === q.a) b.classList.add("right"); else if (k === i) b.classList.add("wrong");
   });
   st.querySelector(".amb-result").textContent = ok ? "Right" : `Not quite. It means: ${q.opts[q.a]}`;
-  grade(w.rank, ok ? "good" : "hard"); save();
+  grade(w.rank, ok ? "good" : "hard"); save(); sfx(ok ? "good" : "bad");
   st.querySelector("[data-amb-next]").style.display = "";
 }
 function ambStop(){ clearInterval(AMB.timer); AMB.timer = null; }
@@ -3804,11 +3819,21 @@ const FUN_SCENES = [
     {who:"A", zh:"请问，学校在哪儿？", en:"Excuse me, where is the school?"},
     {who:"B", zh:"在前面，右边。", en:"It's ahead, on the right."},
     {who:"A", zh:"谢谢你！", en:"Thank you!"},
-    {who:"B", zh:"不客气。", en:"You're welcome."}]}
+    {who:"B", zh:"不客气。", en:"You're welcome."}]},
+  {id:"park", title:"📖 At the park", lines:[
+    {who:"A", zh:"我们去公园。", en:"Let's go to the park.", pic:"🌳"},
+    {who:"B", zh:"天气很好。", en:"The weather is nice.", pic:"☀️"},
+    {who:"A", zh:"我看见一只狗。", en:"I can see a dog.", pic:"🐶"},
+    {who:"B", zh:"它很可爱！", en:"It's very cute!", pic:"💕"}]},
+  {id:"rain", title:"📖 A rainy day", lines:[
+    {who:"A", zh:"今天下雨。", en:"It's raining today.", pic:"🌧️"},
+    {who:"B", zh:"我有一把伞。", en:"I have an umbrella.", pic:"☂️"},
+    {who:"A", zh:"我们回家吧。", en:"Let's go home.", pic:"🏠"},
+    {who:"B", zh:"好！", en:"OK!", pic:"😊"}]}
 ];
 const FUN_BADGES = [
   {id:"first", name:"First dialogue", ok: f => Object.keys(f.scenes).length >= 1},
-  {id:"all", name:"All dialogues", ok: f => Object.keys(f.scenes).length >= FUN_SCENES.length},
+  {id:"all", name:"All stories", ok: f => Object.keys(f.scenes).length >= FUN_SCENES.length},
   {id:"perfect", name:"Perfect match", ok: f => f.perfect >= 1},
   {id:"s10", name:"10 stars", ok: f => f.stars >= 10},
   {id:"s50", name:"50 stars", ok: f => f.stars >= 50}
@@ -3838,6 +3863,7 @@ function funCheckBadges(){
   if (got.length){ save(); toast("Badge: " + got.join(", ")); }
 }
 function funRenderHome(){
+  applyLook();
   const card = $("mascotCard"); if (!card) return;
   $("mascotSvg").innerHTML = funMascot("happy");
   const lines = ["Ready for a quick game?", "Shall we hear a conversation?", "Match five words in a minute.", "Tap any word to see what it means."];
@@ -3848,11 +3874,12 @@ function funRenderHome(){
 }
 function funOpen(){ show("play"); funShowPanel("menu"); }
 function funShowPanel(p){
-  $("funMenu").hidden = p !== "menu"; $("funScenes").hidden = p !== "scenes"; $("funMatch").hidden = p !== "match";
+  $("funMenu").hidden = p !== "menu"; $("funScenes").hidden = p !== "scenes"; $("funMatch").hidden = p !== "match"; $("funPic").hidden = p !== "pic";
   $("funMascot").innerHTML = funMascot(p === "menu" ? "happy" : "idle");
   if (p === "menu") funRenderMenu();
   if (p === "scenes") funRenderScenes();
   if (p === "match") funStartMatch();
+  if (p === "pic") funStartPic();
 }
 function funRenderMenu(){
   $("funStars").textContent = S.fun.stars;
@@ -3884,7 +3911,7 @@ function funOpenScene(id){
   $("funScenes").innerHTML = `<button class="backhome" data-fun-scenes>‹ Dialogues</button><h2>${esc(sc.title)}</h2>`
     + `<p class="sub">Tap a bubble to hear it. Tap any word to see what it means.</p>`
     + `<div class="fun-lines">${sc.lines.map((l, i) => `<div class="fun-line${l.who === "B" ? " right" : ""}"><span class="fun-av" aria-hidden="true">${l.who}</span>`
-      + `<div class="fun-bub" data-speak="${id}:${i}"><div class="fun-zh">${funSegment(l.zh).map(tk => tk.w ? `<span class="fun-w" data-tok="${esc(tk.t)}">${esc(tk.t)}</span>` : `<span>${esc(tk.t)}</span>`).join("")}</div>`
+      + `<div class="fun-bub" data-speak="${id}:${i}">${l.pic ? `<span class="fun-pic" aria-hidden="true">${l.pic}</span>` : ""}<div class="fun-zh">${funSegment(l.zh).map(tk => tk.w ? `<span class="fun-w" data-tok="${esc(tk.t)}">${esc(tk.t)}</span>` : `<span>${esc(tk.t)}</span>`).join("")}</div>`
       + `<div class="fun-en">${esc(l.en)}</div></div></div>`).join("")}</div>`
     + `<div id="funGloss" class="fun-gloss" hidden></div>`
     + `<div class="btnrow"><button class="btn primary" data-fun-done="${id}">${done ? "Done ✓" : "I've read it"}</button></div>`;
@@ -3940,9 +3967,9 @@ function funMatchClick(t){
   if (t.dataset.r !== undefined){
     if (M.sel === null) return;
     const j = +t.dataset.r; if (M.matched.has(j)) return;
-    if (j === M.sel){ M.matched.add(j); M.sel = null; }
+    if (j === M.sel){ M.matched.add(j); M.sel = null; sfx("good"); }
     else {
-      M.wrong++; M.flash = j; M.sel = null;
+      M.wrong++; M.flash = j; M.sel = null; sfx("bad");
       setTimeout(() => { if (FUN_M === M){ M.flash = -1; funRenderMatch(); } }, 450);
     }
     if (M.matched.size === M.pairs.length) funFinishMatch(M);
@@ -3950,7 +3977,7 @@ function funMatchClick(t){
   }
 }
 function funFinishMatch(M){
-  M.finished = true;
+  M.finished = true; sfx("win");
   M.earned = Math.max(1, M.pairs.length - M.wrong);
   S.fun.stars += M.earned; S.fun.rounds += 1;
   if (M.wrong === 0) S.fun.perfect += 1;
@@ -3964,6 +3991,7 @@ document.addEventListener("click", e => {
   if (!hit("#v-play")) return;
   if (hit("#funGoScenes")) return funShowPanel("scenes");
   if (hit("#funGoMatch")) return funShowPanel("match");
+  if (hit("#funGoPic")) return funShowPanel("pic");
   if (hit("[data-fun-back]")) return funShowPanel("menu");
   if (hit("[data-fun-scenes]")) return funShowPanel("scenes");
   if (hit("[data-fun-again]")) return funStartMatch();
@@ -3981,6 +4009,94 @@ document.addEventListener("click", e => {
   if (mt) funMatchClick(mt);
 });
 
+
+// ---------- Look and sound ----------
+function applyLook(){ document.body.classList.toggle("playful", S.settings.look === "playful"); }
+let FUN_AC = null;
+function sfx(kind){
+  if (S.settings.look !== "playful") return;
+  try {
+    FUN_AC = FUN_AC || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = FUN_AC.currentTime;
+    const notes = kind === "good" ? [660, 990] : kind === "win" ? [523, 659, 784] : [196];
+    notes.forEach((f, k) => {
+      const t = t0 + k * 0.12, o = FUN_AC.createOscillator(), g = FUN_AC.createGain();
+      o.type = kind === "bad" ? "square" : "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g); g.connect(FUN_AC.destination); o.start(t); o.stop(t + 0.2);
+    });
+  } catch (e) { /* no audio available: stay silent */ }
+}
+document.addEventListener("change", e => {
+  if (e.target.id !== "set-fun") return;
+  S.settings.look = e.target.value === "playful" ? "playful" : "calm";
+  save(); applyLook();
+  toast(S.settings.look === "playful" ? "Playful look and sounds on" : "Calm look");
+});
+
+// ---------- Picture game: hear a word, tap its picture ----------
+const FUN_PICS = [["水","💧"],["茶","🍵"],["猫","🐱"],["狗","🐶"],["鱼","🐟"],["米饭","🍚"],["苹果","🍎"],["牛奶","🥛"],["鸡蛋","🥚"],["太阳","☀️"],["月亮","🌙"],["花","🌸"],["树","🌳"],["车","🚗"],["房子","🏠"],["学校","🏫"],["书","📖"],["雨","🌧️"],["雪","❄️"],["山","⛰️"],["手","✋"],["眼睛","👀"],["钱","💰"],["熊猫","🐼"],["门","🚪"]];
+let FUN_P = null;
+function funStartPic(){
+  const m = smap(), pool = FUN_PICS.filter(([w]) => m.has(w));
+  if (pool.length < 4){ toast("Not enough picture words yet"); return; }
+  const qs = funShuffle([...pool]).slice(0, 5).map(([w, e]) => {
+    const others = funShuffle(pool.filter(x => x[0] !== w)).slice(0, 3).map(x => x[1]);
+    const opts = funShuffle([e, ...others]);
+    return {w, e, opts, a: opts.indexOf(e)};
+  });
+  FUN_P = {qs, i: 0, ok: 0, picked: null, counted: false};
+  funRenderPic();
+  speak(qs[0].w, "m");
+}
+function funRenderPic(){
+  const P = FUN_P, box = $("funPic");
+  if (!P) return;
+  if (P.i >= P.qs.length){
+    if (!P.counted){
+      P.counted = true;
+      S.fun.stars += P.ok; S.fun.picRounds = (S.fun.picRounds || 0) + 1;
+      save(); funCheckBadges(); sfx("win");
+    }
+    box.innerHTML = `<button class="backhome" data-fun-back>‹ Play</button><h2>Picture game done</h2>`
+      + `<p class="sub">${P.ok} of ${P.qs.length} right. You earned ${P.ok} star${P.ok === 1 ? "" : "s"}.</p>`
+      + `<div class="btnrow"><button class="btn primary" data-pic-again>Play again</button></div>`;
+    return;
+  }
+  const q = P.qs[P.i], answered = P.picked !== null;
+  const opts = q.opts.map((e, k) => {
+    let cls = "";
+    if (answered) cls = k === q.a ? " right" : (k === P.picked ? " wrong" : "");
+    return `<button class="fun-tile fun-emoji${cls}" data-pic="${k}"${answered ? " disabled" : ""}>${e}</button>`;
+  }).join("");
+  let result = "";
+  if (answered){
+    const e = smap().get(q.w);
+    result = `<p class="fun-result">${P.picked === q.a ? "Right!" : `It was ${esc(q.w)}${e ? ": " + esc(firstSense(e)) : ""}.`}</p>`
+      + `<div class="btnrow"><button class="btn primary" data-pic-next>${P.i + 1 < P.qs.length ? "Next ›" : "See result"}</button></div>`;
+  }
+  box.innerHTML = `<button class="backhome" data-fun-back>‹ Play</button><h2>Picture game</h2>`
+    + `<p class="sub">Question ${P.i + 1} of ${P.qs.length}. Listen, then tap the picture.</p>`
+    + `<div class="btnrow"><button class="btn ghost" data-pic-hear>🔊 Hear it again</button></div>`
+    + `<div class="fun-match fun-pics">${opts}</div>${result}`;
+}
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (!t || !t.closest || !t.closest("#v-play")) return;
+  const hit = s => t.closest(s);
+  if (hit("[data-pic-hear]")) return speak(FUN_P.qs[FUN_P.i].w, "m");
+  if (hit("[data-pic-again]")) return funStartPic();
+  if (hit("[data-pic-next]")){ FUN_P.i++; FUN_P.picked = null; funRenderPic(); if (FUN_P.i < FUN_P.qs.length) speak(FUN_P.qs[FUN_P.i].w, "m"); return; }
+  const pk = hit("[data-pic]");
+  if (pk && FUN_P && FUN_P.picked === null){
+    const q = FUN_P.qs[FUN_P.i];
+    FUN_P.picked = +pk.dataset.pic;
+    if (FUN_P.picked === q.a){ FUN_P.ok++; sfx("good"); } else sfx("bad");
+    funRenderPic();
+  }
+});
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
@@ -5938,6 +6054,7 @@ function renderMe(){
   $("set-new").value = String(S.settings.newPerDay);
   $("set-auto").value = S.settings.auto;
   $("set-rate").value = String(S.settings.rate);
+  $("set-fun").value = S.settings.look === "playful" ? "playful" : "calm";
   renderKeyBox();
   renderAudioNote();
 }
