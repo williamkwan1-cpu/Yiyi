@@ -1250,6 +1250,34 @@ nav.tabs button .ico{font-size:20px}
 .paste-row .han{font-size:26px;min-width:2em}
 .paste-row small{opacity:.75}
 .xch.saved{border-color:var(--seal)}
+.mascot-card{display:flex;align-items:center;gap:14px;margin:12px 0;padding:12px 14px;border-radius:18px;background:var(--seal-wash,#FBE7DA);cursor:pointer}
+.mascot-art{width:72px;height:72px;flex:0 0 72px}
+.mascot-svg{width:100%;height:100%;display:block}
+.mascot-say{margin:0;font-size:17px}
+.mascot-stars{margin:4px 0 0;font-size:14px;opacity:.8}
+.fun-mascot{width:110px;height:110px;margin:8px auto 0}
+.fun-cards,.fun-list{display:grid;gap:10px;margin:12px 0}
+.fun-card{display:block;width:100%;text-align:left;padding:14px;border-radius:16px;border:1px solid #d9cfbf;background:var(--card,#fff);font:inherit;cursor:pointer}
+.fun-card b{display:block;font-size:17px}
+.fun-line{display:flex;gap:10px;align-items:flex-start;margin:12px 0}
+.fun-line.right{flex-direction:row-reverse}
+.fun-av{flex:0 0 34px;height:34px;border-radius:50%;background:var(--seal,#C4531C);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.fun-line.right .fun-av{background:var(--good,#13806C)}
+.fun-bub{max-width:78%;padding:10px 12px;border-radius:16px;background:#fff;border:1px solid #d9cfbf;cursor:pointer}
+.fun-zh{font-family:var(--han);font-size:22px;line-height:1.6}
+.fun-w{border-bottom:2px dotted var(--seal,#C4531C);cursor:pointer}
+.fun-en{font-size:14px;opacity:.75;margin-top:4px}
+.fun-gloss{margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--seal-wash,#FBE7DA)}
+.fun-badges{display:flex;flex-wrap:wrap;gap:6px}
+.fun-badge{padding:6px 10px;border-radius:999px;border:1px solid #d9cfbf;font-size:13px;opacity:.6}
+.fun-badge.got{opacity:1;background:#fff}
+.fun-match{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.fun-col{display:grid;gap:8px;align-content:start}
+.fun-tile{padding:12px 8px;border-radius:14px;border:1px solid #d9cfbf;background:#fff;font:inherit;font-size:16px;cursor:pointer;min-height:52px}
+.fun-tile .han{font-size:26px}
+.fun-tile.sel{border:2px solid var(--seal,#C4531C)}
+.fun-tile.done{background:#13806C;color:#fff;border-color:#13806C;opacity:.85}
+.fun-tile.wrong{background:#f4d6d6;border-color:#c0392b}
 </style>
 </head>
 <body>
@@ -1264,6 +1292,10 @@ nav.tabs button .ico{font-size:20px}
     <button class="gear" id="openMe" aria-label="Settings and progress">⚙</button>
   </header>
 
+  <section class="mascot-card" id="mascotCard" role="button" tabindex="0" aria-label="Open Play">
+    <div class="mascot-art" id="mascotSvg"></div>
+    <div class="mascot-text"><p class="mascot-say" id="mascotSay"></p><p class="mascot-stars" id="mascotStars"></p></div>
+  </section>
   <div id="levelCard"></div>
   <div id="nudgeHome"></div>
 
@@ -1286,6 +1318,7 @@ nav.tabs button .ico{font-size:20px}
   <nav class="apps" aria-label="More sections">
     <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
     <button class="app" id="tileAmbient"><span class="app-ico" style="--c:#2B2B2B" aria-hidden="true">字</span><span class="app-lab">Ambient</span></button>
+    <button class="app" id="tilePlay"><span class="app-ico" style="--c:#E0763A" aria-hidden="true">🎮</span><span class="app-lab">Play</span></button>
     <button class="app" id="tileParts"><span class="app-ico" style="--c:#2F6DB5" aria-hidden="true">部</span><span class="app-lab">Parts</span></button>
     <button class="app" id="tilePaste"><span class="app-ico" style="--c:#7A5C9E" aria-hidden="true">📝</span><span class="app-lab">Paste</span></button>
     <button class="app" id="tileReview"><span class="app-ico" style="--c:#D08A2E" aria-hidden="true">🃏<i class="app-badge" id="badgeCards" hidden></i></span><span class="app-lab">Cards</span></button>
@@ -1300,6 +1333,22 @@ nav.tabs button .ico{font-size:20px}
   <button class="backhome" data-home>‹ Home</button>
   <input id="partsQ" type="search" placeholder="Type a character, e.g. 经" aria-label="Character to break down" style="width:100%;margin:8px 0">
   <div id="partsOut"><p class="sub">Type one or more Chinese characters to see how each is built from smaller parts.</p></div>
+</section>
+<section class="view" id="v-play" aria-label="Play">
+  <header class="topbar"><div><p class="eyebrow">Learn by doing</p><h1>Play</h1></div></header>
+  <button class="backhome" data-home>‹ Home</button>
+  <div id="funMascot" class="fun-mascot"></div>
+  <div id="funMenu">
+    <div class="fun-cards">
+      <button class="fun-card" id="funGoScenes"><b>Dialogues</b><span class="sub">Short conversations. Tap a bubble to hear it, and tap a word to learn it.</span></button>
+      <button class="fun-card" id="funGoMatch"><b>Match game</b><span class="sub">Pair five characters with their meanings.</span></button>
+    </div>
+    <h2>Your rewards</h2>
+    <p class="sub"><b id="funStars">0</b> stars</p>
+    <div class="fun-badges" id="funBadges"></div>
+  </div>
+  <div id="funScenes" hidden></div>
+  <div id="funMatch" hidden></div>
 </section>
 <section class="view" id="v-paste" aria-label="Paste text">
   <header class="topbar"><div><p class="eyebrow">Learn from what you read</p><h1>Paste text</h1></div></header>
@@ -1601,6 +1650,8 @@ for (const k of ["lessons","checks"]) if (!Array.isArray(S.tutor[k])) S.tutor[k]
 for (const k of ["secs","vocab","newLog","srs"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
 if (!Array.isArray(S.sessions)) S.sessions = [];
 if (!Array.isArray(S.days)) S.days = [];
+S.fun = Object.assign({stars:0, rounds:0, perfect:0, scenes:{}, badges:{}}, S.fun || {});
+for (const k of ["scenes","badges"]) if (!S.fun[k] || typeof S.fun[k] !== "object") S.fun[k] = {};
 let saveTimer = null;
 function setSaveState(t){ const el = $("saveState"); if (el) el.textContent = t; }
 function save(){
@@ -1754,7 +1805,7 @@ function listen(onText, onDone){
 // ---------- misc UI ----------
 let toastT;
 function toast(t){ const el=$("toast"); el.textContent=t; el.style.display="block"; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display="none",2200); }
-const VIEWS = ["home","talk","path","review","words","me", "more", "parts", "ambient", "paste"];
+const VIEWS = ["home","talk","path","review","words","me", "more", "parts", "ambient", "paste", "play"];
 function show(v){
   stopSpeech();
   if (v !== "ambient" && typeof ambLeave === "function") ambLeave();
@@ -3732,6 +3783,204 @@ document.addEventListener("click", e => {
   if (e.target.closest("#pasteGo")) pasteGo();
   else if (e.target.closest("#pasteSave")) pasteSave();
 });
+// ---------- Play: mascot, dialogues, match game, rewards ----------
+const FUN_SCENES = [
+  {id:"hello", title:"Saying hello", lines:[
+    {who:"A", zh:"你好！", en:"Hello!"},
+    {who:"B", zh:"你好，你好吗？", en:"Hello, how are you?"},
+    {who:"A", zh:"我很好，谢谢。你呢？", en:"I'm very well, thanks. And you?"},
+    {who:"B", zh:"我也很好。", en:"I'm fine too."}]},
+  {id:"tea", title:"Buying a cup", lines:[
+    {who:"A", zh:"这个多少钱？", en:"How much is this?"},
+    {who:"B", zh:"十块。", en:"Ten yuan."},
+    {who:"A", zh:"好，我买。", en:"OK, I'll buy it."},
+    {who:"B", zh:"谢谢！", en:"Thank you!"}]},
+  {id:"order", title:"Ordering food", lines:[
+    {who:"A", zh:"你要什么？", en:"What would you like?"},
+    {who:"B", zh:"我要米饭和鱼。", en:"I'd like rice and fish."},
+    {who:"A", zh:"好的，请等一下。", en:"OK, please wait a moment."},
+    {who:"B", zh:"谢谢。", en:"Thank you."}]},
+  {id:"way", title:"Asking the way", lines:[
+    {who:"A", zh:"请问，学校在哪儿？", en:"Excuse me, where is the school?"},
+    {who:"B", zh:"在前面，右边。", en:"It's ahead, on the right."},
+    {who:"A", zh:"谢谢你！", en:"Thank you!"},
+    {who:"B", zh:"不客气。", en:"You're welcome."}]}
+];
+const FUN_BADGES = [
+  {id:"first", name:"First dialogue", ok: f => Object.keys(f.scenes).length >= 1},
+  {id:"all", name:"All dialogues", ok: f => Object.keys(f.scenes).length >= FUN_SCENES.length},
+  {id:"perfect", name:"Perfect match", ok: f => f.perfect >= 1},
+  {id:"s10", name:"10 stars", ok: f => f.stars >= 10},
+  {id:"s50", name:"50 stars", ok: f => f.stars >= 50}
+];
+let FUN_M = null;
+function funShuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Cartoon mascot: an original round character. Moods: idle, happy, cheer, oops.
+function funMascot(mood){
+  const eyes = mood === "happy" || mood === "cheer"
+    ? `<path d="M38 60 q7 -8 14 0 M68 60 q7 -8 14 0" fill="none" stroke="#3A2A1A" stroke-width="3.5" stroke-linecap="round"/>`
+    : `<circle cx="45" cy="60" r="5.5" fill="#3A2A1A"/><circle cx="75" cy="60" r="5.5" fill="#3A2A1A"/>`;
+  const mouth = mood === "idle" ? `<path d="M52 80 q8 5 16 0" fill="none" stroke="#3A2A1A" stroke-width="3" stroke-linecap="round"/>`
+    : mood === "oops" ? `<path d="M50 86 q10 -7 20 0" fill="none" stroke="#3A2A1A" stroke-width="3" stroke-linecap="round"/>`
+    : `<path d="M47 76 q13 14 26 0 z" fill="#3A2A1A"/>`;
+  const spark = mood === "cheer" ? `<text x="92" y="24" font-size="18">✨</text>` : "";
+  return `<svg viewBox="0 0 120 120" class="mascot-svg" aria-hidden="true">`
+    + `<circle cx="22" cy="44" r="13" fill="#F6B26B"/><circle cx="98" cy="44" r="13" fill="#F6B26B"/>`
+    + `<ellipse cx="60" cy="66" rx="44" ry="40" fill="#F6B26B"/>`
+    + `<ellipse cx="60" cy="58" rx="36" ry="30" fill="#FBD19A" opacity=".5"/>`
+    + eyes
+    + `<circle cx="34" cy="72" r="6" fill="#F08A8A" opacity=".55"/><circle cx="86" cy="72" r="6" fill="#F08A8A" opacity=".55"/>`
+    + mouth + spark + `</svg>`;
+}
+function funCheckBadges(){
+  const f = S.fun, got = [];
+  for (const b of FUN_BADGES) if (!f.badges[b.id] && b.ok(f)){ f.badges[b.id] = true; got.push(b.name); }
+  if (got.length){ save(); toast("Badge: " + got.join(", ")); }
+}
+function funRenderHome(){
+  const card = $("mascotCard"); if (!card) return;
+  $("mascotSvg").innerHTML = funMascot("happy");
+  const lines = ["Ready for a quick game?", "Shall we hear a conversation?", "Match five words in a minute.", "Tap any word to see what it means."];
+  $("mascotSay").textContent = lines[new Date().getDate() % lines.length];
+  $("mascotStars").textContent = `⭐ ${S.fun.stars} stars`;
+  card.onclick = () => funOpen();
+  card.onkeydown = e => { if (e.key === "Enter") funOpen(); };
+}
+function funOpen(){ show("play"); funShowPanel("menu"); }
+function funShowPanel(p){
+  $("funMenu").hidden = p !== "menu"; $("funScenes").hidden = p !== "scenes"; $("funMatch").hidden = p !== "match";
+  $("funMascot").innerHTML = funMascot(p === "menu" ? "happy" : "idle");
+  if (p === "menu") funRenderMenu();
+  if (p === "scenes") funRenderScenes();
+  if (p === "match") funStartMatch();
+}
+function funRenderMenu(){
+  $("funStars").textContent = S.fun.stars;
+  $("funBadges").innerHTML = FUN_BADGES.map(b =>
+    `<span class="fun-badge${S.fun.badges[b.id] ? " got" : ""}">${S.fun.badges[b.id] ? "🏅 " : "🔒 "}${esc(b.name)}</span>`).join("");
+}
+function funRenderScenes(){
+  $("funScenes").innerHTML = `<button class="backhome" data-fun-back>‹ Play</button><h2>Dialogues</h2>`
+    + `<p class="sub">Short conversations. Tap a bubble to hear it, and tap any word to see what it means.</p>`
+    + `<div class="fun-list">${FUN_SCENES.map(sc => `<button class="fun-card" data-scene="${sc.id}"><b>${esc(sc.title)}</b><span class="sub">${S.fun.scenes[sc.id] ? "Done ✓" : "Tap to open"}</span></button>`).join("")}</div>`;
+}
+// Split a line into words using the dictionary (longest match), so each word can be tapped.
+function funSegment(text){
+  const m = smap(), chars = [...text], out = [];
+  for (let i = 0; i < chars.length; ){
+    let hit = null, len = 1;
+    for (let L = Math.min(6, chars.length - i); L >= 1; L--){
+      const w = m.get(chars.slice(i, i + L).join(""));
+      if (w){ hit = w; len = L; break; }
+    }
+    out.push({t: chars.slice(i, i + len).join(""), w: hit});
+    i += len;
+  }
+  return out;
+}
+function funOpenScene(id){
+  const sc = FUN_SCENES.find(x => x.id === id); if (!sc) return;
+  const done = !!S.fun.scenes[id];
+  $("funScenes").innerHTML = `<button class="backhome" data-fun-scenes>‹ Dialogues</button><h2>${esc(sc.title)}</h2>`
+    + `<p class="sub">Tap a bubble to hear it. Tap any word to see what it means.</p>`
+    + `<div class="fun-lines">${sc.lines.map((l, i) => `<div class="fun-line${l.who === "B" ? " right" : ""}"><span class="fun-av" aria-hidden="true">${l.who}</span>`
+      + `<div class="fun-bub" data-speak="${id}:${i}"><div class="fun-zh">${funSegment(l.zh).map(tk => tk.w ? `<span class="fun-w" data-tok="${esc(tk.t)}">${esc(tk.t)}</span>` : `<span>${esc(tk.t)}</span>`).join("")}</div>`
+      + `<div class="fun-en">${esc(l.en)}</div></div></div>`).join("")}</div>`
+    + `<div id="funGloss" class="fun-gloss" hidden></div>`
+    + `<div class="btnrow"><button class="btn primary" data-fun-done="${id}">${done ? "Done ✓" : "I've read it"}</button></div>`;
+}
+function funGloss(tok){
+  const w = smap().get(tok), box = $("funGloss");
+  box.hidden = false;
+  box.innerHTML = w ? `<b class="han">${esc(w.s)}</b> <span>${esc(w.py)}</span><div>${esc(firstSense(w))}</div>`
+    : `<b>${esc(tok)}</b><div>Not in the dictionary yet.</div>`;
+}
+function funDone(id){
+  if (!S.fun.scenes[id]){ S.fun.scenes[id] = true; S.fun.stars += 1; toast("+1 star"); }
+  save(); funCheckBadges();
+  $("funMascot").innerHTML = funMascot("cheer");
+  funOpenScene(id);
+}
+// Match game: five HSK 1 characters, each paired with its meaning.
+function funStartMatch(){
+  const pool = PLAIN_POOL().filter(w => w.l21 === "1" && w.s.length <= 2);
+  const pairs = [], seen = new Set();
+  for (const w of funShuffle([...pool])){
+    const en = glossOf(w);
+    if (seen.has(w.s) || seen.has(en)) continue;
+    seen.add(w.s); seen.add(en);
+    pairs.push({s: w.s, en});
+    if (pairs.length === 5) break;
+  }
+  FUN_M = {pairs, left: funShuffle(pairs.map((_, i) => i)), right: funShuffle(pairs.map((_, i) => i)),
+    sel: null, matched: new Set(), wrong: 0, flash: -1, finished: false, earned: 0};
+  funRenderMatch();
+}
+function funRenderMatch(){
+  const M = FUN_M, box = $("funMatch");
+  if (!M) return;
+  if (M.finished){
+    box.innerHTML = `<button class="backhome" data-fun-back>‹ Play</button><h2>Round complete</h2>`
+      + `<p class="sub">You earned ${M.earned} star${M.earned === 1 ? "" : "s"}${M.wrong ? "" : ", with no mistakes"}.</p>`
+      + `<div class="btnrow"><button class="btn primary" data-fun-again>Play again</button></div>`;
+    return;
+  }
+  const lefts = M.left.map(i => `<button class="fun-tile${M.matched.has(i) ? " done" : ""}${M.sel === i ? " sel" : ""}" data-l="${i}"${M.matched.has(i) ? " disabled" : ""}><span class="han">${esc(M.pairs[i].s)}</span></button>`).join("");
+  const rights = M.right.map(j => `<button class="fun-tile en${M.matched.has(j) ? " done" : ""}${M.flash === j ? " wrong" : ""}" data-r="${j}"${M.matched.has(j) ? " disabled" : ""}>${esc(M.pairs[j].en)}</button>`).join("");
+  box.innerHTML = `<button class="backhome" data-fun-back>‹ Play</button><h2>Match game</h2>`
+    + `<p class="sub">Tap a character, then its meaning. ${M.matched.size} of ${M.pairs.length} matched.</p>`
+    + `<div class="fun-match"><div class="fun-col">${lefts}</div><div class="fun-col">${rights}</div></div>`;
+}
+function funMatchClick(t){
+  const M = FUN_M; if (!M || M.finished) return;
+  if (t.dataset.l !== undefined){
+    const i = +t.dataset.l; if (M.matched.has(i)) return;
+    M.sel = i; speak(M.pairs[i].s, "m"); funRenderMatch(); return;
+  }
+  if (t.dataset.r !== undefined){
+    if (M.sel === null) return;
+    const j = +t.dataset.r; if (M.matched.has(j)) return;
+    if (j === M.sel){ M.matched.add(j); M.sel = null; }
+    else {
+      M.wrong++; M.flash = j; M.sel = null;
+      setTimeout(() => { if (FUN_M === M){ M.flash = -1; funRenderMatch(); } }, 450);
+    }
+    if (M.matched.size === M.pairs.length) funFinishMatch(M);
+    funRenderMatch();
+  }
+}
+function funFinishMatch(M){
+  M.finished = true;
+  M.earned = Math.max(1, M.pairs.length - M.wrong);
+  S.fun.stars += M.earned; S.fun.rounds += 1;
+  if (M.wrong === 0) S.fun.perfect += 1;
+  save(); funCheckBadges();
+  $("funMascot").innerHTML = funMascot("cheer");
+}
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const hit = s => t.closest(s);
+  if (!hit("#v-play")) return;
+  if (hit("#funGoScenes")) return funShowPanel("scenes");
+  if (hit("#funGoMatch")) return funShowPanel("match");
+  if (hit("[data-fun-back]")) return funShowPanel("menu");
+  if (hit("[data-fun-scenes]")) return funShowPanel("scenes");
+  if (hit("[data-fun-again]")) return funStartMatch();
+  const sc = hit("[data-scene]"); if (sc) return funOpenScene(sc.dataset.scene);
+  const dn = hit("[data-fun-done]"); if (dn) return funDone(dn.dataset.funDone);
+  const w = hit(".fun-w"); if (w) return funGloss(w.dataset.tok);
+  const bub = hit(".fun-bub[data-speak]");
+  if (bub){
+    const [id, i] = bub.dataset.speak.split(":");
+    const line = FUN_SCENES.find(x => x.id === id);
+    if (line) speak(line.lines[+i].zh, "m");
+    return;
+  }
+  const mt = hit("#funMatch [data-l], #funMatch [data-r]");
+  if (mt) funMatchClick(mt);
+});
+
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
@@ -3742,6 +3991,7 @@ function openPlan(scrollToTones){
 function closePlan(){ closeOverlays(); show("home"); }
 function renderHome(){
   $("greet").textContent = greeting();
+  funRenderHome();
   renderLevel();
   renderNudge();
   renderPlan();
@@ -3764,7 +4014,8 @@ function renderHome(){
     tileMore: () => show("more"),
     tileParts: () => show("parts"),
     tileAmbient: () => ambOpen(),
-    tilePaste: () => { $("pasteOut").innerHTML = ""; show("paste"); }
+    tilePaste: () => { $("pasteOut").innerHTML = ""; show("paste"); },
+    tilePlay: () => funOpen()
   };
   for (const [id, fn] of Object.entries(tileNav)) { const el = $(id); if (el) el.onclick = fn; }
 
