@@ -1230,6 +1230,13 @@ nav.tabs button .ico{font-size:20px}
 .parts-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .parts-chip{border:1px solid var(--hair);border-radius:12px;padding:6px 10px;display:inline-flex;gap:6px;align-items:baseline}
 .parts-chip .han{font-size:22px}
+/* Ambient hanzi */
+.amb-speed{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.amb-stage{min-height:58vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:20px;background:#15130f;color:#f5efe2;padding:16px;cursor:pointer;user-select:none}
+.amb-han{font-family:var(--han);font-size:clamp(96px,38vw,180px);line-height:1.1}
+.amb-py{font-size:24px;margin-top:6px;opacity:.85}
+.amb-en{font-size:18px;margin-top:10px;opacity:.7;max-width:28ch}
+.amb-grade{margin-top:12px}
 </style>
 </head>
 <body>
@@ -1265,6 +1272,7 @@ nav.tabs button .ico{font-size:20px}
   <button class="backhome" data-home>‹ Home</button>
   <nav class="apps" aria-label="More sections">
     <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
+    <button class="app" id="tileAmbient"><span class="app-ico" style="--c:#2B2B2B" aria-hidden="true">字</span><span class="app-lab">Ambient</span></button>
     <button class="app" id="tileParts"><span class="app-ico" style="--c:#2F6DB5" aria-hidden="true">部</span><span class="app-lab">Parts</span></button>
     <button class="app" id="tileReview"><span class="app-ico" style="--c:#D08A2E" aria-hidden="true">🃏<i class="app-badge" id="badgeCards" hidden></i></span><span class="app-lab">Cards</span></button>
     <button class="app" id="tileWords"><span class="app-ico" style="--c:#5E7F3A" aria-hidden="true">📚</span><span class="app-lab">Words</span></button>
@@ -1278,6 +1286,20 @@ nav.tabs button .ico{font-size:20px}
   <button class="backhome" data-home>‹ Home</button>
   <input id="partsQ" type="search" placeholder="Type a character, e.g. 经" aria-label="Character to break down" style="width:100%;margin:8px 0">
   <div id="partsOut"><p class="sub">Type one or more Chinese characters to see how each is built from smaller parts.</p></div>
+</section>
+<section class="view" id="v-ambient" aria-label="Ambient hanzi">
+  <button class="backhome" data-home>‹ Home</button>
+  <div class="amb-speed" role="group" aria-label="Seconds per character">
+    <button class="chip" data-secs="10">10 s</button><button class="chip on" data-secs="15">15 s</button><button class="chip" data-secs="30">30 s</button>
+    <button class="chip" id="ambPlay">Pause</button>
+  </div>
+  <div id="ambStage" class="amb-stage" aria-live="polite"></div>
+  <div class="btnrow amb-grade">
+    <button class="btn ghost" id="ambHard">Hard</button>
+    <button class="btn ghost" id="ambSkip">Skip</button>
+    <button class="btn primary" id="ambKnown">Known</button>
+  </div>
+  <p class="sub">Words come from your due reviews, then new words. Tap the character to hear it. Known counts as an easy review, Hard brings it back sooner, and Skip moves on without changing anything. Keep the screen on while you learn.</p>
 </section>
 <section class="view" id="v-talk" aria-label="Talk">
   <button class="backhome" data-home>‹ Home</button>
@@ -1706,9 +1728,10 @@ function listen(onText, onDone){
 // ---------- misc UI ----------
 let toastT;
 function toast(t){ const el=$("toast"); el.textContent=t; el.style.display="block"; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display="none",2200); }
-const VIEWS = ["home","talk","path","review","words","me", "more", "parts"];
+const VIEWS = ["home","talk","path","review","words","me", "more", "parts", "ambient"];
 function show(v){
   stopSpeech();
+  if (v !== "ambient" && typeof ambLeave === "function") ambLeave();
   for (const x of VIEWS) $("v-"+x).classList.toggle("on", x===v);
   document.querySelectorAll("nav.tabs button").forEach(b => {
     if (b.dataset.v===v) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
@@ -3492,6 +3515,55 @@ function renderParts(){
   out.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => speak(b.dataset.sp, "m"));
 }
 document.addEventListener("input", e => { if (e.target && e.target.id === "partsQ") renderParts(); });
+// ---- Ambient hanzi: one character at a time from your queue, for a phone on a stand ----
+const AMB = {queue: [], i: 0, timer: null, secs: 15, playing: true, wake: null};
+function ambQueue(){
+  const seen = new Set(), out = [];
+  for (const r of [...dueList(), ...newList(60)]) if (BYRANK.has(r) && !seen.has(r)) { seen.add(r); out.push(r); }
+  return out;
+}
+function ambCur(){ return AMB.queue.length ? BYRANK.get(AMB.queue[AMB.i]) : null; }
+function ambShow(){
+  const st = $("ambStage"), w = ambCur();
+  if (!w){ st.innerHTML = `<p class="sub">No words to show yet. Learn a few words first.</p>`; return; }
+  st.innerHTML = `<div class="amb-han han">${esc(w.s)}</div><div class="amb-py">${esc(w.py)}</div><div class="amb-en">${esc((w.m || "").split(";").slice(0,2).map(x => x.replace(/\(.*?\)/g, "").trim()).filter(Boolean).join("; ").slice(0, 60))}</div>`;
+  st.onclick = () => speak(w.s, "m");
+}
+function ambNext(){ if (AMB.queue.length) AMB.i = (AMB.i + 1) % AMB.queue.length; ambShow(); }
+function ambStop(){ clearInterval(AMB.timer); AMB.timer = null; }
+function ambStart(){ ambStop(); if (AMB.playing && AMB.queue.length) AMB.timer = setInterval(ambNext, AMB.secs * 1000); }
+async function ambWake(on){
+  try {
+    if (on && "wakeLock" in navigator && !AMB.wake) AMB.wake = await navigator.wakeLock.request("screen");
+    if (!on && AMB.wake) { await AMB.wake.release(); AMB.wake = null; }
+  } catch (e) { /* not supported or refused: the screen may still sleep */ }
+}
+function ambLeave(){ ambStop(); ambWake(false); }
+function ambGrade(g){
+  const w = ambCur();
+  if (w && g) { grade(w.rank, g); save(); }
+  ambNext(); ambStart();
+}
+function ambOpen(){
+  AMB.queue = ambQueue(); AMB.i = 0;
+  show("ambient");
+  ambShow(); ambStart(); ambWake(true);
+  document.querySelectorAll("[data-secs]").forEach(b => b.classList.toggle("on", +b.dataset.secs === AMB.secs));
+  $("ambPlay").textContent = AMB.playing ? "Pause" : "Play";
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest ? e.target.closest("[data-secs],#ambPlay,#ambHard,#ambSkip,#ambKnown") : null;
+  if (!t) return;
+  if (t.dataset.secs) {
+    AMB.secs = +t.dataset.secs;
+    document.querySelectorAll("[data-secs]").forEach(b => b.classList.toggle("on", b === t));
+    ambStart();
+  } else if (t.id === "ambPlay") {
+    AMB.playing = !AMB.playing; t.textContent = AMB.playing ? "Pause" : "Play"; ambStart();
+  } else if (t.id === "ambHard") ambGrade("hard");
+  else if (t.id === "ambSkip") ambGrade(null);
+  else if (t.id === "ambKnown") ambGrade("easy");
+});
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
@@ -3522,7 +3594,8 @@ function renderHome(){
     tilePath: () => show("path"),
     tileMe: () => show("me"),
     tileMore: () => show("more"),
-    tileParts: () => show("parts")
+    tileParts: () => show("parts"),
+    tileAmbient: () => ambOpen()
   };
   for (const [id, fn] of Object.entries(tileNav)) { const el = $(id); if (el) el.onclick = fn; }
 
