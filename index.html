@@ -1250,6 +1250,7 @@ nav.tabs button .ico{font-size:20px}
 .paste-row .han{font-size:26px;min-width:2em}
 .paste-row small{opacity:.75}
 .xch.saved{border-color:var(--seal)}
+.more-h{margin:22px 0 4px;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#6F6A60)}
 .mascot-card{display:flex;align-items:center;gap:14px;margin:12px 0;padding:12px 14px;border-radius:18px;background:var(--seal-wash,#FBE7DA);cursor:pointer}
 .mascot-art{width:72px;height:72px;flex:0 0 72px}
 .mascot-svg{width:100%;height:100%;display:block}
@@ -1328,10 +1329,10 @@ body.playful .fun-tile:active{transform:scale(.96)}
   <nav class="apps" aria-label="Sections">
     <button class="app" id="tilePractice"><span class="app-ico" style="--c:#C9552F" aria-hidden="true">🎯<i class="app-badge" id="badgeDue" hidden></i></span><span class="app-lab">Practice</span></button>
     <button class="app" id="tileTalk"><span class="app-ico" style="--c:#13806C" aria-hidden="true">🗣</span><span class="app-lab">Talk</span></button>
-    <button class="app" id="tileWrite"><span class="app-ico" style="--c:#2B6FC4" aria-hidden="true">✍️</span><span class="app-lab">Write</span></button>
+    <button class="app" id="tileWrite"><span class="app-ico" style="--c:#2B6FC4" aria-hidden="true">✍️</span><span class="app-lab">Sentences</span></button>
     <button class="app" id="openReader"><span class="app-ico" style="--c:#8A5A2B" aria-hidden="true">📖</span><span class="app-lab">Read</span></button>
     <button class="app" id="openCanto"><span class="app-ico" style="--c:#C8447A" aria-hidden="true">🈶</span><span class="app-lab">Cantonese</span></button>
-    <button class="app" id="tilePen"><span class="app-ico" style="--c:#5B6E8C" aria-hidden="true">✏️</span><span class="app-lab">Pen</span></button>
+    <button class="app" id="tilePen"><span class="app-ico" style="--c:#5B6E8C" aria-hidden="true">✏️</span><span class="app-lab">Handwriting</span></button>
     <button class="app" id="tilePlan"><span class="app-ico" style="--c:#2E8B7A" aria-hidden="true">🗓</span><span class="app-lab">My plan</span></button>
     <button class="app" id="tileMore"><span class="app-ico" style="--c:#6B6B6B" aria-hidden="true">⋯</span><span class="app-lab">More</span></button>
   </nav>
@@ -1341,15 +1342,22 @@ body.playful .fun-tile:active{transform:scale(.96)}
 <section class="view" id="v-more" aria-label="More">
   <header class="topbar"><div><p class="eyebrow">Everything else</p><h1>More</h1></div></header>
   <button class="backhome" data-home>‹ Home</button>
-  <nav class="apps" aria-label="More sections">
-    <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
-    <button class="app" id="tileAmbient"><span class="app-ico" style="--c:#2B2B2B" aria-hidden="true">字</span><span class="app-lab">Ambient</span></button>
-    <button class="app" id="tilePlay"><span class="app-ico" style="--c:#E0763A" aria-hidden="true">🎮</span><span class="app-lab">Play</span></button>
-    <button class="app" id="tileParts"><span class="app-ico" style="--c:#2F6DB5" aria-hidden="true">部</span><span class="app-lab">Parts</span></button>
-    <button class="app" id="tilePaste"><span class="app-ico" style="--c:#7A5C9E" aria-hidden="true">📝</span><span class="app-lab">Paste</span></button>
+  <h2 class="more-h">Study</h2>
+  <nav class="apps" aria-label="Study">
     <button class="app" id="tileReview"><span class="app-ico" style="--c:#D08A2E" aria-hidden="true">🃏<i class="app-badge" id="badgeCards" hidden></i></span><span class="app-lab">Cards</span></button>
     <button class="app" id="tileWords"><span class="app-ico" style="--c:#5E7F3A" aria-hidden="true">📚</span><span class="app-lab">Words</span></button>
     <button class="app" id="tilePath"><span class="app-ico" style="--c:#4C6FA8" aria-hidden="true">🛤</span><span class="app-lab">Path</span></button>
+    <button class="app" id="tileParts"><span class="app-ico" style="--c:#2F6DB5" aria-hidden="true">部</span><span class="app-lab">Parts</span></button>
+    <button class="app" id="tileAmbient"><span class="app-ico" style="--c:#2B2B2B" aria-hidden="true">字</span><span class="app-lab">Ambient</span></button>
+    <button class="app" id="tilePaste"><span class="app-ico" style="--c:#7A5C9E" aria-hidden="true">📝</span><span class="app-lab">Paste</span></button>
+  </nav>
+  <h2 class="more-h">Play</h2>
+  <nav class="apps" aria-label="Play">
+    <button class="app" id="tilePlay"><span class="app-ico" style="--c:#E0763A" aria-hidden="true">🎮</span><span class="app-lab">Play</span></button>
+  </nav>
+  <h2 class="more-h">Tools</h2>
+  <nav class="apps" aria-label="Tools">
+    <button class="app" id="openLook"><span class="app-ico" style="--c:#3A7CA5" aria-hidden="true">📷</span><span class="app-lab">Look</span></button>
     <button class="app" id="openKids"><span class="app-ico" style="--c:#E0829A" aria-hidden="true">🧒</span><span class="app-lab">Kids</span></button>
   </nav>
 </section>
@@ -1607,7 +1615,6 @@ body.playful .fun-tile:active{transform:scale(.96)}
 <div id="practiceScreen" class="rdr" hidden role="dialog" aria-label="Practice">
   <div class="rdr-top"><button class="btn ghost" data-home>‹ Home</button><span class="rdr-title">Practice</span><span></span></div>
   <button class="pr-card pen-shortcut" id="coachShortcut"><span class="pen-ico coach-ico-s" aria-hidden="true">🧭</span><span><b>Coach</b><span class="sub">Your weekly summary and next steps</span></span><span aria-hidden="true">›</span></button>
-  <button class="pr-card pen-shortcut" id="penShortcut"><span class="pen-ico" aria-hidden="true">✏️</span><span><b>Pen writing</b><span class="sub">Trace characters stroke by stroke, or write from memory</span></span><span aria-hidden="true">›</span></button>
   <div class="todo" id="todoList"></div>
   <div class="todayline" id="todayLine"></div>
   <div class="meter" aria-hidden="true"><i id="goalMeter"></i></div>
