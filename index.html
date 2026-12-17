@@ -4102,7 +4102,14 @@ function loadStrokes(){
   return Promise.all([
     loadScriptOnce("hanzi-writer.min.js"),
     fetch("strokes.json").then(r => { if (!r.ok) throw {code:"network"}; return r.json(); })
-  ]).then(([, data]) => (STROKES = data));
+  ]).then(([, data]) => (STROKES = flipStrokes(data)));
+}
+// Hanzi Writer's stroke data is y-up inside a 900-unit box; the screen is y-down.
+// Flip the guide points once so the hints, the animation and the stroke check all
+// share the screen's direction. The outline is flipped the same way in openPad.
+function flipStrokes(data){
+  for (const ch in data) data[ch][1] = data[ch][1].map(st => st.map(([x, y]) => [x, 900 - y]));
+  return data;
 }
 // Characters from the words you have saved, in word-list order, without repeats.
 function savedChars(){
@@ -4153,7 +4160,7 @@ function openPad(ch){
     </div>
 `;
   if (e){
-    $("padOutline").innerHTML = e[0].map(d => `<path d="${d}" fill="#dcd2bf"/>`).join("");
+    $("padOutline").innerHTML = `<g transform="translate(0,900) scale(1,-1)">` + e[0].map(d => `<path d="${d}" fill="#dcd2bf"/>`).join("") + `</g>`;
   } else {
     $("padResult").innerHTML = `<p class="sub">Stroke data for this character isn't loaded yet.</p>`;
   }
