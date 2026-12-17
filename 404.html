@@ -1249,6 +1249,7 @@ nav.tabs button .ico{font-size:20px}
 .paste-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #d9cfbf;border-radius:12px;cursor:pointer}
 .paste-row .han{font-size:26px;min-width:2em}
 .paste-row small{opacity:.75}
+.xch.saved{border-color:var(--seal)}
 </style>
 </head>
 <body>
@@ -1519,6 +1520,9 @@ nav.tabs button .ico{font-size:20px}
   <h2 style="margin-top:18px">Practise a character</h2>
   <p class="sub">Tap a character to trace it one stroke at a time. Characters from words you've saved come first.</p>
   <div id="penChars"></div>
+  <h2 style="margin-top:22px">More characters</h2>
+  <p class="sub">Practise the characters in each HSK level's words, whether or not you've saved them yet.</p>
+  <div id="penMore"></div>
   <button class="btn" id="penPrint" style="margin-top:12px">Print a practice sheet</button>
 </div>
 <div id="practiceScreen" class="rdr" hidden role="dialog" aria-label="Practice">
@@ -3203,7 +3207,7 @@ function openPen(){
   $("penScreen").hidden = false; document.body.style.overflow = "hidden";
   renderMemBox();
   $("penPrint").onclick = () => loadStrokes().then(printSheet).catch(() => toast("Couldn't load the stroke data. Check your connection."));
-  loadStrokes().then(renderPenChars).catch(() => { $("penChars").innerHTML = `<div class="note">Couldn't load the stroke data. Check your connection.</div>`; });
+  loadStrokes().then(() => { renderPenChars(); renderPenMore(); }).catch(() => { $("penChars").innerHTML = `<div class="note">Couldn't load the stroke data. Check your connection.</div>`; });
   renderPenChars();
 }
 function renderPenChars(){
@@ -3216,11 +3220,39 @@ function renderPenChars(){
   }
   box.innerHTML = `<div class="targets" style="justify-content:flex-start">${chars.slice(0, 60).map(ch =>
     `<span class="tgt xch" role="button" tabindex="0" data-ch="${esc(ch)}"><span class="han">${esc(ch)}</span></span>`).join("")}</div>`;
-  box.querySelectorAll(".xch").forEach(el => {
+  wirePenChars(box);
+}
+function wirePenChars(root){
+  root.querySelectorAll(".xch").forEach(el => {
     const go = () => loadStrokes().then(() => openPad(el.dataset.ch)).catch(() => toast("Couldn't load the stroke data. Check your connection."));
     el.onclick = go;
     el.onkeydown = e => { if (e.key === "Enter") go(); };
   });
+}
+// Characters from the words of one HSK 3.1 level (or all levels), whether or not they are saved.
+let penLevel = "1";
+function hskChars(lv){
+  const seen = new Set(), out = [];
+  for (const w of W){
+    if (lv !== "all" && w.l21 !== lv) continue;
+    for (const ch of w.s){
+      if (ch >= "\u4e00" && ch <= "\u9fff" && STROKES[ch] && !seen.has(ch)){ seen.add(ch); out.push(ch); }
+    }
+  }
+  return out;
+}
+function renderPenMore(){
+  const box = $("penMore"); if (!box || !STROKES) return;
+  const saved = new Set(savedChars());
+  const chars = hskChars(penLevel);
+  const levels = ["1","2","3","4","5","6","all"];
+  box.innerHTML = `<div class="segbar" role="group" aria-label="HSK level">${levels.map(l =>
+      `<button class="chip${l === penLevel ? " on" : ""}" data-pl="${l}">${l === "all" ? "All" : "HSK " + l}</button>`).join("")}</div>`
+    + `<p class="sub">${chars.length} characters${penLevel === "all" ? "" : " in HSK " + penLevel + " words"}. Saved ones have a red outline.</p>`
+    + `<div class="targets" style="justify-content:flex-start">${chars.map(ch =>
+      `<span class="tgt xch${saved.has(ch) ? " saved" : ""}" role="button" tabindex="0" data-ch="${esc(ch)}"><span class="han">${esc(ch)}</span></span>`).join("")}</div>`;
+  box.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { penLevel = b.dataset.pl; renderPenMore(); });
+  wirePenChars(box);
 }
 function wirePenShortcut(){
   const b = $("penShortcut"); if (b) b.onclick = () => { $("practiceScreen").hidden = true; openPen(); };
