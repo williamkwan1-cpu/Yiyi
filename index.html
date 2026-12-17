@@ -3245,9 +3245,9 @@ function renderPenMore(){
   const box = $("penMore"); if (!box || !STROKES) return;
   const saved = new Set(savedChars());
   const chars = hskChars(penLevel);
-  const levels = ["1","2","3","4","5","6","all"];
+  const levels = ["1","2","3","4","5","6","7-9","all"];
   box.innerHTML = `<div class="segbar" role="group" aria-label="HSK level">${levels.map(l =>
-      `<button class="chip${l === penLevel ? " on" : ""}" data-pl="${l}">${l === "all" ? "All" : "HSK " + l}</button>`).join("")}</div>`
+      `<button class="chip${l === penLevel ? " on" : ""}" data-pl="${l}">${l === "all" ? "All" : "HSK " + l.replace("-", "–")}</button>`).join("")}</div>`
     + `<p class="sub">${chars.length} characters${penLevel === "all" ? "" : " in HSK " + penLevel + " words"}. Saved ones have a red outline.</p>`
     + `<div class="targets" style="justify-content:flex-start">${chars.map(ch =>
       `<span class="tgt xch${saved.has(ch) ? " saved" : ""}" role="button" tabindex="0" data-ch="${esc(ch)}"><span class="han">${esc(ch)}</span></span>`).join("")}</div>`;
