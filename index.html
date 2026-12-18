@@ -1280,6 +1280,11 @@ nav.tabs button .ico{font-size:20px}
 .fun-tile.done{background:#13806C;color:#fff;border-color:#13806C;opacity:.85}
 .fun-tile.wrong{background:#f4d6d6;border-color:#c0392b}
 .fun-line.now .fun-bub{box-shadow:0 0 0 3px var(--seal,#C4531C);background:#FFF8EE}
+.rdr-en{color:#6F6A60;font-size:15px;margin:-6px 0 14px}
+.fun-card.has-cover{display:flex;align-items:center;gap:14px}
+.fun-cover{flex:0 0 60px;height:60px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1}
+.fun-txt{display:block;flex:1;min-width:0}
+.fun-txt .sub{display:block}
 #funReact{position:fixed;left:50%;bottom:92px;transform:translate(-50%,20px);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:var(--card,#fff);box-shadow:0 6px 20px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:92vw}
 #funReact.show{opacity:1;transform:translate(-50%,0)}
 #funReact.bad{border:2px solid var(--seal,#C4531C)}
@@ -1375,9 +1380,9 @@ body.playful .fun-tile:active{transform:scale(.96)}
   <div id="funMascot" class="fun-mascot"></div>
   <div id="funMenu">
     <div class="fun-cards">
-      <button class="fun-card" id="funGoScenes"><b>Dialogues</b><span class="sub">Short conversations. Tap a bubble to hear it, and tap a word to learn it.</span></button>
-      <button class="fun-card" id="funGoPic"><b>Picture game</b><span class="sub">Listen to a word, then tap its picture.</span></button>
-      <button class="fun-card" id="funGoMatch"><b>Match game</b><span class="sub">Pair five characters with their meanings.</span></button>
+      <button class="fun-card has-cover" id="funGoScenes"><span class="fun-cover" style="background:#FFE7B3">💬</span><span class="fun-txt"><b>Dialogues</b><span class="sub">Short conversations. Tap a bubble to hear it, and tap a word to learn it.</span></span></button>
+      <button class="fun-card has-cover" id="funGoPic"><span class="fun-cover" style="background:#DDE3F0">🖼️</span><span class="fun-txt"><b>Picture game</b><span class="sub">Listen to a word, then tap its picture.</span></span></button>
+      <button class="fun-card has-cover" id="funGoMatch"><span class="fun-cover" style="background:#D9F2D0">🧩</span><span class="fun-txt"><b>Match game</b><span class="sub">Pair five characters with their meanings.</span></span></button>
     </div>
     <h2>Your rewards</h2>
     <p class="sub"><b id="funStars">0</b> stars</p>
@@ -2214,8 +2219,9 @@ function closeReader(){
   $("reader").hidden = true;
   document.body.style.overflow = "";
 }
-function openText(text){
+function openText(text, lib){
   const t = text.trim(); if (!t) return;
+  LIB_CUR = lib || null;
   S.reads = [t, ...(S.reads || []).filter(x => x !== t)].slice(0, 5);
   save();
   renderReadText(t);
@@ -2229,6 +2235,7 @@ function renderReaderInput(){
     <div class="btnrow"><button class="btn primary" id="rdrGo">Read this text</button><button class="btn" id="rdrCam">📷 From a photo</button></div>
     <input type="file" id="rdrFile" accept="image/*" capture="environment" hidden>
     <div id="rdrErr"></div>
+    ${libListHTML()}
     ${recent.length ? `<h2 style="margin-top:24px">Recent</h2><div class="rdr-recent">${recent.map((t, i) =>
       `<button class="rdr-rec" data-r="${i}">${esc(t.slice(0, 40))}${t.length > 40 ? "…" : ""}</button>`).join("")}</div>` : ""}`;
   $("rdrGo").onclick = () => {
@@ -2268,10 +2275,17 @@ function renderReadText(text){
       <button class="btn primary" id="rdrPlay">▶ Read aloud</button>
       <button class="btn ghost" id="rdrMode">Show: ${RDR_LABEL[mode]}</button>
       <button class="btn ghost" id="rdrSave">Save all new words</button>
-      <button class="btn ghost" id="rdrNew">New text</button>
+      <button class="btn ghost" id="rdrNew">New text</button>${LIB_CUR ? `<button class="btn ghost" id="rdrEn">${S.settings.readEn === false ? "Show English" : "Hide English"}</button>` : ""}
     </div>
     <div class="rdr-text">${sents.map((g, si) => `<p class="rdr-s" data-s="${si}">${g.map((k, ti) => tokHTML(k, si, ti)).join("")}</p>`).join("")}</div>
     <div id="rdrPop" class="rdr-pop" hidden></div>`;
+  if (LIB_CUR && S.settings.readEn !== false && LIB_CUR.en.length === sents.length){
+    document.querySelectorAll("#rdrBody .rdr-s").forEach((el, si) => {
+      const d = document.createElement("p"); d.className = "rdr-en"; d.textContent = LIB_CUR.en[si]; el.after(d);
+    });
+  }
+  const enb = $("rdrEn");
+  if (enb) enb.onclick = () => { S.settings.readEn = S.settings.readEn === false; save(); renderReadText(LIB_CUR.zh.join("")); };
   const pop = $("rdrPop");
   $("rdrBody").querySelectorAll(".rt").forEach(el => el.onclick = () => {
     const k = sents[+el.dataset.s][+el.dataset.k];
@@ -3912,10 +3926,11 @@ function funRenderMenu(){
   $("funBadges").innerHTML = FUN_BADGES.map(b =>
     `<span class="fun-badge${S.fun.badges[b.id] ? " got" : ""}">${S.fun.badges[b.id] ? "🏅 " : "🔒 "}${esc(b.name)}</span>`).join("");
 }
+const FUN_COVER = {hello:["👋","#FFE7B3"], tea:["🍵","#D9F2D0"], order:["🍚","#FFE0C2"], way:["🗺️","#CFE6FF"], park:["🌳","#D9F2D0"], rain:["☔","#DDE3F0"]};
 function funRenderScenes(){
   $("funScenes").innerHTML = `<button class="backhome" data-fun-back>‹ Play</button><h2>Dialogues</h2>`
     + `<p class="sub">Short conversations. Tap a bubble to hear it, and tap any word to see what it means.</p>`
-    + `<div class="fun-list">${FUN_SCENES.map(sc => `<button class="fun-card" data-scene="${sc.id}"><b>${esc(sc.title)}</b><span class="sub">${S.fun.scenes[sc.id] ? "Done ✓" : "Tap to open"}</span></button>`).join("")}</div>`;
+    + `<div class="fun-list">${FUN_SCENES.map(sc => `<button class="fun-card has-cover" data-scene="${sc.id}"><span class="fun-cover" style="background:${FUN_COVER[sc.id][1]}">${FUN_COVER[sc.id][0]}</span><span class="fun-txt"><b>${esc(sc.title)}</b><span class="sub">${S.fun.scenes[sc.id] ? "Done ✓" : "Tap to open"}</span></span></button>`).join("")}</div>`;
 }
 // Split a line into words using the dictionary (longest match), so each word can be tapped.
 function funSegment(text){
@@ -4178,6 +4193,36 @@ function funStop(){
   document.querySelectorAll(".fun-line.now").forEach(el => el.classList.remove("now"));
   funSetPlayBtn();
 }
+// ---------- Reader library: short original passages with English ----------
+let LIB_CUR = null;
+const LIBRARY = [
+  {id:"walk", cover:"🌅", tint:"#FFE7B3", title:"A morning walk", level:"HSK 1", zh:["早上好！","我去公园散步。","天气很好，太阳很大。","公园里有很多人。","我看见一只小狗。","我很高兴。"],
+   en:["Good morning!","I go to the park for a walk.","The weather is nice, and the sun is strong.","There are many people in the park.","I see a little dog.","I'm happy."]},
+  {id:"market", cover:"🍉", tint:"#D9F2D0", title:"At the market", level:"HSK 1", zh:["我们去市场买水果。","苹果多少钱一斤？","五块钱一斤。","我买两斤。","谢谢！"],
+   en:["We go to the market to buy fruit.","How much is an apple per jin?","Five yuan per jin.","I'll buy two jin.","Thank you!"]},
+  {id:"family", cover:"👨‍👩‍👧", tint:"#CFE6FF", title:"My family", level:"HSK 1", zh:["我家有四口人。","爸爸是医生。","妈妈喜欢做饭。","我有一个弟弟。","我们都爱我们的家。"],
+   en:["There are four people in my family.","Dad is a doctor.","Mum likes cooking.","I have a younger brother.","We all love our family."]},
+  {id:"rain", cover:"🌧️", tint:"#DDE3F0", title:"The weather today", level:"HSK 1", zh:["今天下雨。","我没有带伞。","我们在家看书吧。","明天会好一点儿。"],
+   en:["It's raining today.","I didn't bring an umbrella.","Let's read books at home.","Tomorrow will be a little better."]},
+  {id:"birthday", cover:"🎂", tint:"#FFD6E7", title:"My birthday", level:"HSK 2", zh:["今天是我的生日。","朋友们给我买了蛋糕。","大家一起唱歌。","我很开心，谢谢大家。"],
+   en:["Today is my birthday.","My friends bought me a cake.","Everyone sang together.","I'm very happy. Thank you all."]},
+  {id:"school", cover:"🏫", tint:"#E4DAFF", title:"Going to school", level:"HSK 2", zh:["我每天七点起床。","我坐车去学校。","学校里有很多老师和同学。","我喜欢学习中文。"],
+   en:["I get up at seven every day.","I go to school by bus.","There are many teachers and classmates at school.","I like studying Chinese."]}
+];
+function libListHTML(){
+  return `<h2 style="margin-top:24px">Library</h2><p class="sub">Short original passages with English under each sentence. Tap one to read it.</p>`
+    + `<div class="fun-list">${LIBRARY.map(p => `<button class="fun-card has-cover" data-lib="${p.id}"><span class="fun-cover" style="background:${p.tint}">${p.cover}</span><span class="fun-txt"><b>${esc(p.title)}</b><span class="sub">${esc(p.level)} · ${p.zh.length} sentences</span></span></button>`).join("")}</div>`;
+}
+function openLib(id){
+  const p = LIBRARY.find(x => x.id === id); if (!p) return;
+  openText(p.zh.join(""), p);
+}
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const b = t.closest("[data-lib]");
+  if (b) openLib(b.dataset.lib);
+});
 function openPlan(scrollToTones){
   $("planScreen").hidden = false; document.body.style.overflow = "hidden";
   $("planClose").onclick = closePlan;
