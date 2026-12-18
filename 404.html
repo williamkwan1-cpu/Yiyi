@@ -1257,6 +1257,8 @@ nav.tabs button .ico{font-size:20px}
 .mascot-say{margin:0;font-size:17px}
 .mascot-stars{margin:4px 0 0;font-size:14px;opacity:.8}
 .fun-mascot{width:110px;height:110px;margin:8px auto 0}
+.scene-strip{margin:10px 0 14px;border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.05)}
+.scene-strip svg{display:block;width:100%;height:auto}
 .fun-cards,.fun-list{display:grid;gap:10px;margin:12px 0}
 .fun-card{display:block;width:100%;text-align:left;padding:14px;border-radius:16px;border:1px solid #d9cfbf;background:var(--card,#fff);font:inherit;cursor:pointer}
 .fun-card b{display:block;font-size:17px}
@@ -1378,6 +1380,7 @@ body.playful .fun-tile:active{transform:scale(.96)}
   <header class="topbar"><div><p class="eyebrow">Learn by doing</p><h1>Play</h1></div></header>
   <button class="backhome" data-home>‹ Home</button>
   <div id="funMascot" class="fun-mascot"></div>
+  <div class="scene-strip" id="funStrip"></div>
   <div id="funMenu">
     <div class="fun-cards">
       <button class="fun-card has-cover" id="funGoScenes"><span class="fun-cover" style="background:#FFE7B3">💬</span><span class="fun-txt"><b>Dialogues</b><span class="sub">Short conversations. Tap a bubble to hear it, and tap a word to learn it.</span></span></button>
@@ -2229,6 +2232,7 @@ function openText(text, lib){
 function renderReaderInput(){
   const recent = S.reads || [];
   $("rdrBody").innerHTML = `
+    <div class="scene-strip">${SCENE_STRIP}</div>
     <h2>Read Chinese text</h2>
     <p class="sub">Paste a text, or photograph a page, sign or chat. Tap any word for its meaning and sound, read it aloud, and save the words you want.</p>
     <textarea id="rdrIn" class="search tx" rows="5" placeholder="Paste Chinese text here" aria-label="Chinese text"></textarea>
@@ -3880,6 +3884,25 @@ const FUN_BADGES = [
 let FUN_M = null;
 function funShuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // Cartoon mascot: an original round character. Moods: idle, happy, cheer, oops.
+const SCENE_STRIP = `<svg viewBox="0 0 360 140" role="img" aria-label="Illustration: a teapot, a bowl of rice, a greeting and a book">
+<defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFE6FF"/><stop offset="1" stop-color="#FFE7B3"/></linearGradient></defs>
+<rect width="360" height="140" fill="url(#skyG)"/>
+<circle cx="306" cy="34" r="18" fill="#FFC857"/>
+<path d="M0 110 Q90 70 180 105 T360 100 V140 H0Z" fill="#B7DDA0"/>
+<path d="M118 70 q-8 -8 0 -12 M108 70 q-8 -8 0 -12" fill="none" stroke="#8A6E4B" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+<ellipse cx="112" cy="92" rx="26" ry="20" fill="#E07A5F"/>
+<rect x="104" y="68" width="16" height="5" rx="2" fill="#C2543A"/>
+<path d="M136 88 q14 -6 20 -16" fill="none" stroke="#E07A5F" stroke-width="6" stroke-linecap="round"/>
+<path d="M88 84 q-14 6 -6 18" fill="none" stroke="#C2543A" stroke-width="5" stroke-linecap="round"/>
+<path d="M192 92 H236 Q232 120 214 120 Q196 120 192 92Z" fill="#F4F1EA" stroke="#8A6E4B" stroke-width="2"/>
+<ellipse cx="214" cy="92" rx="24" ry="8" fill="#FFFFFF" stroke="#8A6E4B" stroke-width="1.5"/>
+<rect x="36" y="18" width="104" height="44" rx="14" fill="#FFFFFF"/>
+<path d="M60 60 L70 62 L62 72Z" fill="#FFFFFF"/>
+<text x="88" y="48" text-anchor="middle" font-size="22" fill="#3A2A1A" font-family="sans-serif">你好</text>
+<rect x="262" y="84" width="44" height="32" rx="4" fill="#5B8DEF"/>
+<rect x="268" y="84" width="3" height="32" fill="#3F6FD0"/>
+<path d="M276 96 H298 M276 104 H294" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+</svg>`;
 function funMascot(mood){
   const eyes = mood === "happy" || mood === "cheer"
     ? `<path d="M38 60 q7 -8 14 0 M68 60 q7 -8 14 0" fill="none" stroke="#3A2A1A" stroke-width="3.5" stroke-linecap="round"/>`
@@ -3911,7 +3934,7 @@ function funRenderHome(){
   card.onclick = () => funOpen();
   card.onkeydown = e => { if (e.key === "Enter") funOpen(); };
 }
-function funOpen(){ show("play"); funShowPanel("menu"); }
+function funOpen(){ show("play"); $("funStrip").innerHTML = SCENE_STRIP; funShowPanel("menu"); }
 function funShowPanel(p){
   funStop();
   $("funMenu").hidden = p !== "menu"; $("funScenes").hidden = p !== "scenes"; $("funMatch").hidden = p !== "match"; $("funPic").hidden = p !== "pic";
